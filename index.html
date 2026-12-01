@@ -6123,21 +6123,28 @@ async function confirmQuickAddTopic(){
 // rotation this scheme covers so far) + a topic code (each topic's fixed rank among this
 // rotation's categories, ordered by created_at/id so it never shifts for existing topics) +
 // a 4-digit sequence that's shared/continuous across the WHOLE rotation, not per topic.
+// Rotation codes so far: 00 = Obstetrics and Gynecology, 01 = Emergency Medicine.
 const OBGYN_SUBJECT_ID='ddfa98f1-b644-4550-a1c0-d9d0da7b79b4';
+const EM_SUBJECT_ID='2d380afe-b2d3-4b55-ad3b-de3e22d6b00e';
+const QID_ROTATION_CODES={[OBGYN_SUBJECT_ID]:'00',[EM_SUBJECT_ID]:'01'};
 async function autoFillQuestionId(){
   const catId=document.getElementById('qm-cat')?.value;
   const subjId=document.getElementById('qm-subj')?.value;
   if(!catId){toast('Pick a Topic first.');return;}
-  if(subjId!==OBGYN_SUBJECT_ID){toast('Auto-ID is only set up for Obstetrics and Gynecology (Year 5) so far — enter an id manually for other rotations.',3500);return;}
-  const{data:cats,error:e1}=await sb.from('categories').select('id,created_at').eq('subject_id',OBGYN_SUBJECT_ID).order('created_at').order('id');
+  const rot=QID_ROTATION_CODES[subjId];
+  if(!rot){toast('Auto-ID is only set up for Obstetrics and Gynecology and Emergency Medicine (Year 5) so far — enter an id manually for other rotations.',3500);return;}
+  const prefix='5'+rot;
+  const{data:cats,error:e1}=await sb.from('categories').select('id,created_at').eq('subject_id',subjId).order('created_at').order('id');
   if(e1){toast('Error: '+e1.message);return;}
   const idx=(cats||[]).findIndex(c=>c.id===catId);
   if(idx===-1){toast('Could not find that topic in this rotation.');return;}
   const topicNum=idx+1;
-  const{data:top,error:e2}=await sb.from('questions').select('custom_id').like('custom_id','500%').order('custom_id',{ascending:false}).limit(1);
+  // The sequence is the last 4 digits and runs across the whole rotation, so the largest id
+  // string is not necessarily the largest sequence (topic code comes first) — scan them all.
+  const{data:rows,error:e2}=await sb.from('questions').select('custom_id').like('custom_id',prefix+'%').limit(10000);
   if(e2){toast('Error: '+e2.message);return;}
-  const lastSeq=top&&top[0]&&top[0].custom_id?parseInt(top[0].custom_id.slice(-4),10)||0:0;
-  const newId='500'+String(topicNum).padStart(2,'0')+String(lastSeq+1).padStart(4,'0');
+  const lastSeq=(rows||[]).reduce((m,r)=>Math.max(m,parseInt(String(r.custom_id||'').slice(-4),10)||0),0);
+  const newId=prefix+String(topicNum).padStart(2,'0')+String(lastSeq+1).padStart(4,'0');
   document.getElementById('qm-cid').value=newId;
   toast('Filled: '+newId);
 }
