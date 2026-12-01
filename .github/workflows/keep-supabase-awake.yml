@@ -1,0 +1,22 @@
+name: Keep Supabase awake
+
+# Supabase free-tier projects pause after ~7 days without database activity,
+# which takes the whole site down. This runs a tiny read query every 3 days.
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query the database
+        env:
+          # Public anon key (the same one already shipped in index.html), not a secret.
+          SUPABASE_URL: https://vuiutunyhiwcritvyowe.supabase.co
+          SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ1aXV0dW55aGl3Y3JpdHZ5b3dlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MzM1ODUsImV4cCI6MjA4OTQwOTU4NX0.1u_7oTqeym3OEnD5LYdmoeTkAeDRqqn8sgJ3tEMJZJA
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SUPABASE_URL/rest/v1/subjects?select=id&limit=1"             -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          echo "Supabase responded with HTTP $code"
+          if [ "$code" != "200" ]; then echo "::error::Supabase is not healthy (HTTP $code) - it may have been paused"; exit 1; fi
