@@ -4055,16 +4055,10 @@ async function persistAnswer(qid,i){
     await sb.from('attempts').update({status:'in_progress'}).eq('id',eAttId);
     await eSave();
     if(i<0)return;
-    const{data:existing}=await sb.from('question_stats').select('*').eq('question_id',qid).maybeSingle();
-    if(existing){
-      const counts=[...existing.option_counts];
-      counts[i]=(counts[i]||0)+1;
-      await sb.from('question_stats').update({option_counts:counts,total_answers:(existing.total_answers||0)+1}).eq('question_id',qid);
-    } else {
-      const q=ES&&ES.questions.find(x=>x.id===qid);
-      const counts=Array((q&&q.options?.length)||4).fill(0);counts[i]=1;
-      await sb.from('question_stats').insert({question_id:qid,option_counts:counts,total_answers:1});
-    }
+    // Atomic server-side increment (question_stats is read-only to clients).
+    const q=ES&&ES.questions.find(x=>x.id===qid);
+    const n=(q&&q.options&&q.options.length)||4;
+    await sb.rpc('record_answer',{p_question_id:qid,p_option:i,p_num_options:n});
   }catch(e){console.warn('persistAnswer failed',e);}
 }
 // Picks are only kept in memory + attempts.answers (results), so remember them locally to
