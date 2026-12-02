@@ -3613,10 +3613,33 @@ function ppCheckWritten(answer,accept){
 
 let PP=null;           // active past-paper session
 const PPX={};          // practice-question explanations by custom_id
-function ppStoreKey(paper){return 'pp_'+(CU?.id||'anon')+'_'+paper;}
-function ppLoadAns(paper){try{return JSON.parse(localStorage.getItem(ppStoreKey(paper))||'{}')||{};}catch(e){return {};}}
-function ppSaveAns(){try{if(PP)localStorage.setItem(ppStoreKey(PP.paper),JSON.stringify(PP.ans));}catch(e){}}
+// Answers are stored once per user (keyed by item id), so progress is shared between
+// "by paper" and "by lecture" sessions. Older per-paper keys are merged in on first load.
+function ppStoreKey(){return 'pp_'+(CU?.id||'anon')+'_all';}
+function ppLoadAll(){
+  let all={};
+  try{all=JSON.parse(localStorage.getItem(ppStoreKey())||'{}')||{};}catch(e){all={};}
+  try{
+    const pre='pp_'+(CU?.id||'anon')+'_',legacy=[];
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(pre)&&k!==ppStoreKey())legacy.push(k);}
+    if(legacy.length){
+      legacy.forEach(k=>{try{Object.assign(all,JSON.parse(localStorage.getItem(k)||'{}')||{});}catch(e){}localStorage.removeItem(k);});
+      localStorage.setItem(ppStoreKey(),JSON.stringify(all));
+    }
+  }catch(e){}
+  return all;
+}
+function ppSaveAns(){try{if(PP)localStorage.setItem(ppStoreKey(),JSON.stringify(PP.ans));}catch(e){}}
 function ppLabel(it){return 'Q'+it.qnum+(it.part?it.part:'');}
+// Short name of the paper an item came from, e.g. "Test Bank" or "Mini-OSCE 1 (022)".
+function ppPaperShort(t){t=String(t||'');const i=t.indexOf(' — ');return i>=0?t.slice(i+3).replace(/\s*\(Mini-OSCE & Final[^)]*\)/,''):t;}
+// Lecture order follows the practice bank's topic list.
+const PP_TOPIC_ORDER=['Chest Pain & Acute Coronary Syndrome','Basic & Advanced Life Support (BLS/ACLS)','Arrhythmias','Stroke & Neurological Emergencies','Trauma (ATLS)','Acute Abdomen'];
+function ppTopicRank(t){const i=PP_TOPIC_ORDER.indexOf(t);return i<0?99:i;}
+function ppPaperRank(items){ // the paper with the most questions in this set first (the test bank), then name order
+  const counts={};items.forEach(i=>{counts[i.paper]=(counts[i.paper]||0)+1;});
+  return (a,b)=>(counts[b.paper]-counts[a.paper])||String(a.paper_title).localeCompare(String(b.paper_title),undefined,{numeric:true})||(a.seq-b.seq);
+}
 
 async function showPastPapers(push=true){
   if(push)history.pushState({page:'papers'},'','#papers');
@@ -3625,22 +3648,36 @@ async function showPastPapers(push=true){
   if(!allSubjects.length)await loadHome();
   const sids=allSubjects.map(s=>s.id);
   const{data,error}=sids.length
-    ?await sb.from('past_paper_items').select('id,paper,paper_title,subject_id,section,seq,qtype').in('subject_id',sids).order('seq')
+    ?await sb.from('past_paper_items').select('id,paper,paper_title,subject_id,section,topic,seq,qtype').in('subject_id',sids).order('seq')
     :{data:[],error:null};
   if(error){body.innerHTML=`<div class="pp-wrap"><p>Could not load past papers: ${escHtml(error.message)}</p></div>`;return;}
+  const rows=data||[];
+  const ans=ppLoadAll();
   const papers={};
-  (data||[]).forEach(r=>{
+  rows.forEach(r=>{
     const p=papers[r.paper]||(papers[r.paper]={paper:r.paper,title:r.paper_title,subject_id:r.subject_id,items:[],secs:[]});
     p.items.push(r);if(!p.secs.includes(r.section))p.secs.push(r.section);
   });
-  // Biggest collection (the full test bank) first, then the shorter papers in name order.
   const list=Object.values(papers).sort((a,b)=>(b.items.length>=40)-(a.items.length>=40)||a.title.localeCompare(b.title,undefined,{numeric:true}));
+  // Lectures across ALL papers of the subjects in scope.
+  const topics={};
+  rows.forEach(r=>{const t=r.topic||'Other';(topics[t]=topics[t]||[]).push(r);});
+  const topicList=Object.keys(topics).sort((a,b)=>ppTopicRank(a)-ppTopicRank(b)||a.localeCompare(b));
+  const btn=(label,sub,onclick,primary)=>`<button class="pp-sec-btn" ${primary?'style="border-color:var(--navy2);background:var(--navy2);color:white;"':''} onclick="${onclick}">${label}<small${primary?' style="color:rgba(255,255,255,0.7);"':''}>${sub}</small></button>`;
+  const q=s=>JSON.stringify(s).replace(/"/g,'&quot;');
   body.innerHTML=`<div class="pp-wrap">
     <div class="pp-head"><button class="pp-back" onclick="renderDashboard()">← Back</button><h2>📄 Past Papers</h2></div>
-    <p style="font-size:14px;color:var(--gray500);margin:0 0 18px;line-height:1.6;">Every question exactly as it appears in the test bank, in the same order. MCQs keep their original options; written questions are marked automatically — synonyms, abbreviations and small spelling mistakes count — and you can override the mark if you think you were right.</p>
-    ${!list.length?'<div class="empty-state"><div class="esi">📭</div><p>No past papers for this rotation yet.</p></div>':
-    list.map(p=>{
-      const ans=ppLoadAns(p.paper);
+    <p style="font-size:14px;color:var(--gray500);margin:0 0 18px;line-height:1.6;">Every question exactly as it appears in the past papers. Study a whole paper, or pick a lecture to get every past-paper question on it from all the papers together. MCQs keep their original options; written questions are marked automatically — synonyms, abbreviations and small spelling mistakes count — and you can override the mark if you think you were right.</p>
+    ${!list.length?'<div class="empty-state"><div class="esi">📭</div><p>No past papers for this rotation yet.</p></div>':`
+    <div class="pp-paper" style="border-color:#93c5fd;">
+      <h3>📚 By lecture</h3>
+      <div style="font-size:13px;color:var(--gray500);">All past-paper questions on one lecture, from all ${list.length} paper${list.length!==1?'s':''} — the same topics as the MCQ bank.</div>
+      <div class="pp-secs">
+        ${topicList.map(t=>{const its=topics[t];const d=its.filter(i=>ans[i.id]).length;const nP=new Set(its.map(i=>i.paper)).size;
+          return btn(escHtml(t),`${its.length} questions · ${nP} paper${nP!==1?'s':''}${d?` · ${d} done`:''}`,`ppStartTopic(${q(t)})`,false);}).join('')}
+      </div>
+    </div>
+    ${list.map(p=>{
       const done=p.items.filter(i=>ans[i.id]).length,right=p.items.filter(i=>ans[i.id]?.ok).length;
       const subj=allSubjects.find(s=>s.id===p.subject_id);
       const nW=p.items.filter(i=>i.qtype==='written').length;
@@ -3649,18 +3686,34 @@ async function showPastPapers(push=true){
         <div style="font-size:13px;color:var(--gray500);">${escHtml(subj?.name||'')} · ${p.items.length} questions · ${p.items.length-nW} MCQ · ${nW} written</div>
         ${done?`<div style="font-size:13px;color:var(--gray600);margin-top:8px;">Progress: <strong>${done}/${p.items.length}</strong> answered · <strong>${right}</strong> correct</div>`:''}
         <div class="pp-secs">
-          <button class="pp-sec-btn" style="border-color:var(--navy2);background:var(--navy2);color:white;" onclick="ppStart('${p.paper}',null)">${done&&done<p.items.length?'Continue full paper':'Start full paper'}<small style="color:rgba(255,255,255,0.7);">all ${p.items.length} questions</small></button>
+          ${btn(done&&done<p.items.length?'Continue full paper':'Start full paper',`all ${p.items.length} questions`,`ppStart('${p.paper}',null)`,true)}
           ${p.secs.map(s=>{const its=p.items.filter(i=>i.section===s);const d=its.filter(i=>ans[i.id]).length;
-            return `<button class="pp-sec-btn" onclick="ppStart('${p.paper}',${JSON.stringify(s).replace(/"/g,'&quot;')})">${escHtml(s)}<small>${its.length} questions${d?` · ${d} done`:''}</small></button>`;}).join('')}
+            return btn(escHtml(s),`${its.length} questions${d?` · ${d} done`:''}`,`ppStart('${p.paper}',${q(s)})`,false);}).join('')}
         </div>
         ${done?`<div style="margin-top:10px;"><button class="pp-link" style="color:var(--red);" onclick="ppReset('${p.paper}')">Reset my answers for this paper</button></div>`:''}
-      </div>`;}).join('')}
+      </div>`;}).join('')}`}
   </div>`;
 }
-function ppReset(paper){
+async function ppReset(paper){
   if(!confirm('Clear all your answers for this paper?'))return;
-  try{localStorage.removeItem(ppStoreKey(paper));}catch(e){}
+  const{data}=await sb.from('past_paper_items').select('id').eq('paper',paper);
+  const all=ppLoadAll();(data||[]).forEach(r=>{delete all[r.id];});
+  try{localStorage.setItem(ppStoreKey(),JSON.stringify(all));}catch(e){}
   showPastPapers(false);
+}
+async function ppLoadExplanations(items){
+  const cids=[...new Set(items.map(i=>i.practice_custom_id).filter(c=>c&&PPX[c]===undefined))];
+  if(!cids.length)return;
+  const{data:ex}=await sb.from('questions').select('custom_id,explanation,take_home_message').in('custom_id',cids);
+  (ex||[]).forEach(q=>{PPX[q.custom_id]=q;});
+  cids.forEach(c=>{if(PPX[c]===undefined)PPX[c]=null;});
+}
+function ppBegin(opts,items){
+  const ans=ppLoadAll();
+  const firstOpen=items.findIndex(i=>!ans[i.id]);
+  PP=Object.assign({items,ans,cur:firstOpen<0?0:firstOpen,draft:{}},opts);
+  history.pushState({page:'papers'},'','#papers');
+  ppRender();
 }
 async function ppStart(paper,section,onlyIds){
   const body=document.getElementById('homeBody');
@@ -3669,17 +3722,20 @@ async function ppStart(paper,section,onlyIds){
   if(error||!data?.length){toast('Could not load this paper.');showPastPapers(false);return;}
   let items=section?data.filter(i=>i.section===section):data;
   if(onlyIds)items=items.filter(i=>onlyIds.includes(i.id));
-  const cids=[...new Set(items.map(i=>i.practice_custom_id).filter(c=>c&&PPX[c]===undefined))];
-  if(cids.length){
-    const{data:ex}=await sb.from('questions').select('custom_id,explanation,take_home_message').in('custom_id',cids);
-    (ex||[]).forEach(q=>{PPX[q.custom_id]=q;});
-    cids.forEach(c=>{if(PPX[c]===undefined)PPX[c]=null;});
-  }
-  const ans=ppLoadAns(paper);
-  const firstOpen=items.findIndex(i=>!ans[i.id]);
-  PP={paper,title:data[0].paper_title,section,items,ans,cur:firstOpen<0?0:firstOpen,draft:{}};
-  history.pushState({page:'papers'},'','#papers');
-  ppRender();
+  await ppLoadExplanations(items);
+  ppBegin({mode:'paper',paper,title:data[0].paper_title,section},items);
+}
+// Lecture mode: every past-paper question on one topic, across all papers in scope.
+async function ppStartTopic(topic){
+  const body=document.getElementById('homeBody');
+  body.innerHTML='<div class="spinner-wrap"><div class="spinner"></div></div>';
+  if(!allSubjects.length)await loadHome();
+  const sids=allSubjects.map(s=>s.id);
+  const{data,error}=await sb.from('past_paper_items').select('*').in('subject_id',sids).eq('topic',topic);
+  if(error||!data?.length){toast('Could not load questions for this lecture.');showPastPapers(false);return;}
+  const items=[...data].sort(ppPaperRank(data));
+  await ppLoadExplanations(items);
+  ppBegin({mode:'topic',topic,title:topic,section:null},items);
 }
 function ppGo(i){if(!PP)return;ppSaveDraft();PP.cur=Math.max(0,Math.min(PP.items.length-1,i));ppRender();window.scrollTo({top:0,behavior:'smooth'});}
 function ppSaveDraft(){const ta=document.getElementById('pp-ta');if(ta&&PP&&!PP.ans[PP.items[PP.cur].id])PP.draft[PP.items[PP.cur].id]=ta.value;}
@@ -3753,10 +3809,12 @@ function ppRender(){
     </div>
     <div class="pp-bar"><div style="width:${pct}%"></div></div>
     <div class="pp-grid">${items.map((q,i)=>{const s=PP.ans[q.id];
-      return `<button class="pp-dot${i===PP.cur?' cur':''}${s?(s.ok?' ok':' bad'):''}" title="${escHtml(q.section)} ${ppLabel(q)}" onclick="ppGo(${i})">${ppLabel(q).slice(1)}</button>`;}).join('')}</div>
+      const lbl=PP.mode==='topic'?String(i+1):ppLabel(q).slice(1);
+      const tip=PP.mode==='topic'?`${ppPaperShort(q.paper_title)} · ${ppLabel(q)}`:`${q.section} ${ppLabel(q)}`;
+      return `<button class="pp-dot${i===PP.cur?' cur':''}${s?(s.ok?' ok':' bad'):''}" title="${escHtml(tip)}" onclick="ppGo(${i})">${lbl}</button>`;}).join('')}</div>
     <div class="pp-card">
       <div class="pp-meta">
-        <span class="pp-chip sec">${escHtml(it.section)}</span>
+        ${PP.mode==='topic'?`<span class="pp-chip" style="background:var(--navy2);color:white;">${PP.cur+1} / ${items.length}</span><span class="pp-chip sec">${escHtml(ppPaperShort(it.paper_title))}</span>`:`<span class="pp-chip sec">${escHtml(it.section)}</span>`}
         <span class="pp-chip">${ppLabel(it)}</span>
         ${it.source?`<span class="pp-chip">${escHtml(it.source)}</span>`:''}
         <span class="pp-chip type">${it.qtype==='mcq'?'MCQ':'Written'}</span>
@@ -3778,7 +3836,9 @@ function ppResults(){
   if(!PP)return;
   const items=PP.items;
   const answered=items.filter(i=>PP.ans[i.id]).length,right=items.filter(i=>PP.ans[i.id]?.ok).length;
-  const secs=[...new Set(items.map(i=>i.section))];
+  // Paper mode breaks the score down by section; lecture mode by the paper each question came from.
+  const grpOf=i=>PP.mode==='topic'?ppPaperShort(i.paper_title):i.section;
+  const secs=[...new Set(items.map(grpOf))];
   const wrong=items.filter(i=>PP.ans[i.id]&&!PP.ans[i.id].ok);
   const body=document.getElementById('homeBody');
   body.innerHTML=`<div class="pp-wrap">
@@ -3788,10 +3848,10 @@ function ppResults(){
         <div style="font-size:40px;font-weight:800;color:var(--navy2);">${answered?Math.round(right/answered*100):0}%</div>
         <div style="font-size:14px;color:var(--gray500);">${right} correct out of ${answered} answered · ${items.length-answered} not answered</div>
       </div>
-      ${secs.map(s=>{const its=items.filter(i=>i.section===s);const d=its.filter(i=>PP.ans[i.id]).length,r=its.filter(i=>PP.ans[i.id]?.ok).length;
+      ${secs.map(s=>{const its=items.filter(i=>grpOf(i)===s);const d=its.filter(i=>PP.ans[i.id]).length,r=its.filter(i=>PP.ans[i.id]?.ok).length;
         return `<div style="display:flex;justify-content:space-between;padding:9px 2px;border-top:1px solid var(--gray100);font-size:14px;"><span>${escHtml(s)}</span><strong>${r} / ${d}${d<its.length?` <span style="font-weight:400;color:var(--gray400);">(of ${its.length})</span>`:''}</strong></div>`;}).join('')}
       ${wrong.length?`<div style="margin-top:14px;font-size:13px;font-weight:700;color:var(--gray600);">To review:</div>
-        <div class="pp-grid" style="margin-top:8px;">${wrong.map(w=>`<button class="pp-dot bad" title="${escHtml(w.section)}" onclick="ppGo(${items.indexOf(w)})">${escHtml(w.section.split(' ')[0])} ${ppLabel(w)}</button>`).join('')}</div>`:''}
+        <div class="pp-grid" style="margin-top:8px;">${wrong.map(w=>`<button class="pp-dot bad" title="${escHtml(grpOf(w))}" onclick="ppGo(${items.indexOf(w)})">${PP.mode==='topic'?'#'+(items.indexOf(w)+1):escHtml(w.section.split(' ')[0])+' '+ppLabel(w)}</button>`).join('')}</div>`:''}
       <div class="pp-row" style="margin-top:16px;">
         ${wrong.length?`<button class="next-btn" style="margin-top:0;" onclick="ppRetryWrong()">Retry the ${wrong.length} wrong one${wrong.length!==1?'s':''}</button>`:''}
         <button class="pp-back" onclick="ppGo(0)">Back to question 1</button>
