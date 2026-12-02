@@ -756,6 +756,52 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
 .lecture-chip-badge{font-weight:400;color:var(--gray400);font-size:11px;}
 .lecture-chip:hover{border-color:var(--blue-light);}
 .lecture-chip.on{border-color:var(--navy2);background:#eff6ff;color:var(--navy2);}
+/* ── Image viewer (tap any question/explanation image to open it full screen) ── */
+.qtext img,.exp-body img,.takehome img,.pp-case img,.uw-explain-wrap img{cursor:zoom-in;}
+#img-lightbox{position:fixed;inset:0;background:rgba(10,14,22,0.92);z-index:100000;display:none;overflow:auto;-webkit-overflow-scrolling:touch;}
+#img-lightbox.open{display:flex;align-items:center;justify-content:center;}
+#img-lightbox.zoomed{align-items:flex-start;justify-content:flex-start;}
+#img-lightbox img{max-width:96vw;max-height:88vh;border-radius:6px;background:white;cursor:zoom-in;box-shadow:0 10px 40px rgba(0,0,0,0.5);margin:auto;}
+#img-lightbox.zoomed img{max-width:none;max-height:none;cursor:zoom-out;margin:16px;flex-shrink:0;}
+#img-lightbox .lb-close{position:fixed;top:12px;right:14px;width:42px;height:42px;border-radius:50%;border:none;background:rgba(255,255,255,0.16);color:white;font-size:20px;cursor:pointer;z-index:2;}
+#img-lightbox .lb-close:hover{background:rgba(255,255,255,0.3);}
+#img-lightbox .lb-hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,0.75);font-size:12px;background:rgba(0,0,0,0.45);padding:5px 12px;border-radius:20px;pointer-events:none;white-space:nowrap;}
+/* ── Past paper mode ── */
+.pp-wrap{max-width:860px;margin:0 auto;padding:24px 16px 90px;}
+.pp-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.pp-head h2{font-size:18px;font-weight:800;color:var(--navy2);flex:1;min-width:200px;margin:0;}
+.pp-back{background:white;border:1.5px solid var(--gray200);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700;color:var(--gray700);cursor:pointer;font-family:'DM Sans',sans-serif;}
+.pp-back:hover{border-color:var(--navy2);}
+.pp-score{font-size:13px;font-weight:700;color:var(--gray600);background:var(--gray100);border-radius:20px;padding:6px 12px;}
+.pp-bar{height:6px;background:var(--gray200);border-radius:4px;overflow:hidden;margin-bottom:14px;}
+.pp-bar>div{height:100%;background:var(--green);transition:width .2s;}
+.pp-grid{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px;}
+.pp-dot{min-width:34px;height:28px;padding:0 5px;border-radius:6px;border:1.5px solid var(--gray200);background:white;font-size:11px;font-weight:700;color:var(--gray500);cursor:pointer;font-family:'DM Sans',sans-serif;}
+.pp-dot.cur{border-color:var(--navy2);color:var(--navy2);box-shadow:0 0 0 2px #bfdbfe;}
+.pp-dot.ok{background:var(--green-light);border-color:#86efac;color:#166534;}
+.pp-dot.bad{background:var(--red-light);border-color:#fca5a5;color:#991b1b;}
+.pp-card{background:white;border-radius:var(--radius);border:0.5px solid var(--gray200);padding:22px;box-shadow:var(--shadow);}
+.pp-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;}
+.pp-chip{font-size:11px;font-weight:700;border-radius:20px;padding:4px 10px;background:var(--gray100);color:var(--gray600);}
+.pp-chip.sec{background:#eff6ff;color:var(--navy2);}
+.pp-chip.type{background:#fef3c7;color:#92400e;}
+.pp-case{background:var(--gray50);border:1px solid var(--gray200);border-radius:10px;padding:12px 14px;margin-bottom:12px;}
+.pp-case img{max-width:100%;height:auto;border-radius:8px;margin:8px 0 2px;display:block;background:white;}
+.pp-prompt{font-size:16.5px;font-weight:700;color:var(--gray800);line-height:1.6;margin-bottom:12px;}
+.pp-ta{width:100%;min-height:84px;border:1.5px solid var(--gray200);border-radius:9px;padding:11px 12px;font-size:15.5px;font-family:'DM Sans',sans-serif;resize:vertical;box-sizing:border-box;}
+.pp-ta:focus{outline:none;border-color:var(--navy2);}
+.pp-ta[readonly]{background:var(--gray50);color:var(--gray700);}
+.pp-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+.pp-key{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:10px 12px;font-size:15px;color:#14532d;margin-top:10px;}
+.pp-note{background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:10px 12px;font-size:14px;color:#78350f;margin-top:10px;line-height:1.6;}
+.pp-link{background:none;border:none;color:var(--blue);font-weight:700;font-size:13px;cursor:pointer;padding:4px 2px;font-family:'DM Sans',sans-serif;}
+.pp-nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;}
+.pp-paper{background:white;border-radius:var(--radius);border:0.5px solid var(--gray200);padding:22px;box-shadow:var(--shadow);margin-bottom:16px;}
+.pp-paper h3{margin:0 0 6px;font-size:17px;font-weight:800;color:var(--gray800);}
+.pp-secs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+.pp-sec-btn{border:1.5px solid var(--gray200);background:white;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:700;color:var(--gray700);cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;}
+.pp-sec-btn:hover{border-color:var(--navy2);color:var(--navy2);}
+.pp-sec-btn small{display:block;font-weight:500;color:var(--gray400);font-size:11px;margin-top:2px;}
 </style>
 </head>
 <body>
@@ -2436,7 +2482,7 @@ const PAGE_ROUTES={
 };
 const ROUTE_PAGES=Object.fromEntries(Object.entries(PAGE_ROUTES).map(([k,v])=>[v,k]));
 // Sub-page routes within homePage
-const SUB_ROUTES={'create':showCreateExam,'settings':showSettings,'exams':goMyExams,'analytics':showAnalytics};
+const SUB_ROUTES={'create':showCreateExam,'settings':showSettings,'exams':goMyExams,'analytics':showAnalytics,'papers':()=>showPastPapers()};
 
 function showPage(id,pushHistory=true){
   document.querySelectorAll('.page').forEach(p=>{p.classList.remove('active');p.style.display='none';});
@@ -2462,6 +2508,7 @@ window.addEventListener('popstate',async function(ev){
   if(hash==='analytics'){showPage('homePage',false);showAnalytics();return;}
   if(hash==='settings'){showPage('homePage',false);showSettings();return;}
   if(hash==='exams'){showPage('homePage',false);goMyExams();return;}
+  if(hash==='papers'){showPage('homePage',false);showPastPapers(false);return;}
   const pageId=ROUTE_PAGES[hash]||'homePage';
   if(pageId==='authPage'||pageId==='pendingPage'){
     showPage('homePage',false);renderDashboard();return;
@@ -2647,6 +2694,11 @@ async function renderDashboard(){
   const correct=allAns.filter(a=>a===true).length;
   const pct=allAns.length>0?Math.round(correct/allAns.length*100):0;
   const name=CP?.full_name?.split(' ')[0]||'Student';
+  let ppCount=0;
+  try{
+    const sids=allSubjects.map(s=>s.id);
+    if(sids.length){const{count}=await sb.from('past_paper_items').select('id',{count:'exact',head:true}).in('subject_id',sids);ppCount=count||0;}
+  }catch(e){ppCount=0;}
 
   const _rotLabel=juRotation&&juRotation!=='all'?juRotation.replace(/_/g,' ').replace(/\b\w/g,ch=>ch.toUpperCase()):juRotation==='all'?'All Rotations':'';
   const _bc=appTrack==='ju'?`<div class="ju-breadcrumb" style="margin-bottom:8px;"><span class="bc-item" onclick="appTrack=null;juYear=null;juRotation=null;renderDashboard()">🏠 Home</span><span class="bc-sep">›</span><span class="bc-item" onclick="appTrack=null;renderDashboard()">Med UJ</span><span class="bc-sep">›</span><span class="bc-item" onclick="juRotation=null;showJURotationSelect()">Year ${juYear}</span>${_rotLabel?`<span class="bc-sep">›</span><span class="bc-current">${_rotLabel}</span>`:''}</div>`:'';
@@ -2685,6 +2737,16 @@ async function renderDashboard(){
           </div>
           <div class="dash-card-arrow"> </div>
         </div>
+        ${ppCount>0?`<!-- Past Papers -->
+        <div class="dash-card" onclick="showPastPapers()" style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border-color:#93c5fd;">
+          <div class="dash-card-icon">📄</div>
+          <div>
+            <div class="dash-card-title" style="color:#1e3a8a;">Past Papers</div>
+            <div class="dash-card-desc" style="color:#1d4ed8;">The test bank exactly as written — MCQs and short written answers, in the original order</div>
+          </div>
+          <div class="dash-stats"><span class="dash-stat-dark">${ppCount} questions</span></div>
+          <div class="dash-card-arrow"> </div>
+        </div>`:''}
         <!-- Analytics -->
         <div class="dash-card" onclick="showAnalytics()" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border-color:#86efac;">
           <div class="dash-card-icon">📊</div>
@@ -3406,6 +3468,28 @@ function updateTopicBadges(){
   });
 }
 
+// Random sample of question ids that never splits a multi-part case: questions sharing a
+// case_key (e.g. the parts of one past-paper scenario) are pulled in together and kept in
+// case_part order, so a follow-up question always comes straight after the one it builds on.
+function sampleKeepingCases(pool,qcount){
+  const shuffled=[...pool];
+  for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+  const byCase={};
+  pool.forEach(q=>{if(q.case_key)(byCase[q.case_key]=byCase[q.case_key]||[]).push(q);});
+  Object.values(byCase).forEach(g=>g.sort((a,b)=>(a.case_part||0)-(b.case_part||0)));
+  const picked=[],seen=new Set();
+  for(const q of shuffled){
+    if(picked.length>=qcount)break;
+    if(seen.has(q.id))continue;
+    const grp=q.case_key?byCase[q.case_key]:[q];
+    // Skip a case that would overflow the requested count (unless nothing is picked yet);
+    // smaller items later in the shuffle can still fill the remaining slots.
+    if(picked.length>0&&picked.length+grp.length>qcount){continue;}
+    grp.forEach(g=>{if(!seen.has(g.id)){seen.add(g.id);picked.push(g.id);}});
+  }
+  return picked;
+}
+
 async function generateSession(){
   const qcount=parseInt(document.getElementById('qcount-slider').value);
   let pool=[];
@@ -3414,16 +3498,17 @@ async function generateSession(){
   allSubjects.forEach(s=>{(subjectCategories[s.id]||[]).forEach(cat=>genScopeCatIds.push(cat.id));});
   // Fetch lightweight rows only (id/category_id/discipline_id), fully paginated so a subject
   // with more than 1000 questions doesn't get silently truncated by PostgREST's default page cap.
+  const POOL_COLS='id,category_id,discipline_id,case_key,case_part';
   if(randomMode){
     const{data:qs}=genScopeCatIds.length
-      ?await fetchAllRows(()=>sb.from('questions').select('id,category_id,discipline_id').in('category_id',genScopeCatIds))
-      :await fetchAllRows(()=>sb.from('questions').select('id,category_id,discipline_id').in('category_id',['00000000-0000-0000-0000-000000000000']));
+      ?await fetchAllRows(()=>sb.from('questions').select(POOL_COLS).in('category_id',genScopeCatIds))
+      :await fetchAllRows(()=>sb.from('questions').select(POOL_COLS).in('category_id',['00000000-0000-0000-0000-000000000000']));
     pool=qs||[];
   } else {
     const catIds=[];
     selSubjects.forEach(sid=>{(selCategories[sid]||new Set()).forEach(cid=>{if(genScopeCatIds.includes(cid)||genScopeCatIds.length===0)catIds.push(cid);});});
     const{data:catQs}=catIds.length
-      ?await fetchAllRows(()=>sb.from('questions').select('id,category_id,discipline_id').in('category_id',catIds))
+      ?await fetchAllRows(()=>sb.from('questions').select(POOL_COLS).in('category_id',catIds))
       :{data:[]};
     pool=catQs||[];
   }
@@ -3444,7 +3529,7 @@ async function generateSession(){
   if(!pool.length){toast('No questions match your selection. Try a different filter.');return;}
   // Randomly sample from the FULL eligible pool (not just its first 1000 rows), then fetch
   // full question data only for the sampled ids.
-  const sampledIds=pool.sort(()=>Math.random()-0.5).slice(0,qcount).map(q=>q.id);
+  const sampledIds=sampleKeepingCases(pool,qcount);
   const{data:fullQs,error:eGen}=await sb.from('questions').select('*').in('id',sampledIds);
   if(eGen||!fullQs?.length){toast('Could not load the selected questions. Please try again.');return;}
   const byId={};fullQs.forEach(q=>byId[q.id]=q);
@@ -3454,6 +3539,267 @@ async function generateSession(){
   var savedLimit=examTimeLimit;examTimeLimit=0;
   await launchSession(finalPool,title);
   if(savedLimit)ES.examLimit=savedLimit*60;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PAST PAPER MODE — the test bank exactly as written (MCQ + written), in the file's order.
+//  Written answers are marked by a tolerant matcher: synonyms, abbreviations, unfinished
+//  words and small typos all count; the student can still override the verdict.
+// ═══════════════════════════════════════════════════════════════
+function ppNorm(s){
+  s=String(s||'').toLowerCase();
+  try{s=s.normalize('NFD').replace(/[̀-ͯ]/g,'');}catch(e){}
+  s=s.replace(/β/g,'beta ').replace(/&/g,' and ').replace(/\+/g,' and ');
+  s=s.replace(/(\d)\s*(st|nd|rd|th)\b/g,'$1');
+  s=s.replace(/([a-z])(\d)/g,'$1 $2').replace(/(\d)([a-z])/g,'$1 $2');
+  s=s.replace(/[^a-z0-9]+/g,' ').trim();
+  s=s.replace(/\bv (\d)\b/g,'v$1');
+  return s;
+}
+function ppLev(a,b,max){
+  if(a===b)return 0;const la=a.length,lb=b.length;if(Math.abs(la-lb)>max)return max+1;
+  let prev=new Array(lb+1);for(let j=0;j<=lb;j++)prev[j]=j;
+  for(let i=1;i<=la;i++){const cur=[i];let best=i;
+    for(let j=1;j<=lb;j++){const c=a[i-1]===b[j-1]?0:1;cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+c);if(cur[j]<best)best=cur[j];}
+    if(best>max)return max+1;prev=cur;}
+  return prev[lb];
+}
+function ppAllowed(n){return n<=3?0:n<=5?1:n<=9?2:3;}
+function ppWordMatch(aw,pw,exact){
+  if(aw===pw)return true;
+  if(exact)return false;
+  if(/\d/.test(aw)||/\d/.test(pw))return false;      // numbers must match exactly
+  if(pw.length<=3||aw.length<=2)return false;        // short words / roman numerals exact only
+  if(aw[0]!==pw[0])return false;                     // typos almost never change the first letter
+  if(ppLev(aw,pw,ppAllowed(pw.length))<=ppAllowed(pw.length))return true;
+  if(aw.length>=4&&pw.startsWith(aw))return true;    // unfinished word: "tach" → tachycardia
+  if(aw.length>=5&&ppLev(aw,pw.slice(0,aw.length),1)<=1)return true;
+  return false;
+}
+function ppPhraseAt(aw,phrase){
+  let exact=false;if(phrase[0]==='='){exact=true;phrase=phrase.slice(1);}
+  const pw=ppNorm(phrase).split(' ').filter(Boolean);if(!pw.length)return -1;
+  for(let i=0;i<aw.length;i++){
+    let ok=true;
+    for(let k=0;k<pw.length;k++){if(i+k>=aw.length||!ppWordMatch(aw[i+k],pw[k],exact)){ok=false;break;}}
+    if(ok)return i;
+    if(!exact&&pw.length>1){ // same phrase written without spaces or split differently
+      const target=pw.join('');
+      for(let len=1;len<=pw.length+1&&i+len<=aw.length;len++){
+        const joined=aw.slice(i,i+len).join('');
+        if(joined===target)return i;
+        if(target.length>=8&&!/\d/.test(target)&&joined[0]===target[0]&&ppLev(joined,target,ppAllowed(target.length))<=ppAllowed(target.length))return i;
+      }
+    }
+  }
+  return -1;
+}
+function ppGroupAt(aw,group){let best=-1;for(const ph of group){const p=ppPhraseAt(aw,ph);if(p>=0&&(best<0||p<best))best=p;}return best;}
+function ppCheckWritten(answer,accept){
+  const aw=ppNorm(answer).split(' ').filter(Boolean);
+  if(!aw.length||!accept)return false;
+  for(const ph of (accept.reject||[]))if(ppPhraseAt(aw,ph)>=0)return false;
+  for(const rule of (accept.rules||[])){
+    let ok=true,last=-1;
+    for(const g of rule.all){const p=ppGroupAt(aw,g);if(p<0||(rule.ordered&&p<last)){ok=false;break;}last=p;}
+    if(ok)return true;
+  }
+  return false;
+}
+
+let PP=null;           // active past-paper session
+const PPX={};          // practice-question explanations by custom_id
+function ppStoreKey(paper){return 'pp_'+(CU?.id||'anon')+'_'+paper;}
+function ppLoadAns(paper){try{return JSON.parse(localStorage.getItem(ppStoreKey(paper))||'{}')||{};}catch(e){return {};}}
+function ppSaveAns(){try{if(PP)localStorage.setItem(ppStoreKey(PP.paper),JSON.stringify(PP.ans));}catch(e){}}
+function ppLabel(it){return 'Q'+it.qnum+(it.part?it.part:'');}
+
+async function showPastPapers(push=true){
+  if(push)history.pushState({page:'papers'},'','#papers');
+  const body=document.getElementById('homeBody');
+  body.innerHTML='<div class="spinner-wrap"><div class="spinner"></div></div>';
+  if(!allSubjects.length)await loadHome();
+  const sids=allSubjects.map(s=>s.id);
+  const{data,error}=sids.length
+    ?await sb.from('past_paper_items').select('id,paper,paper_title,subject_id,section,seq,qtype').in('subject_id',sids).order('seq')
+    :{data:[],error:null};
+  if(error){body.innerHTML=`<div class="pp-wrap"><p>Could not load past papers: ${escHtml(error.message)}</p></div>`;return;}
+  const papers={};
+  (data||[]).forEach(r=>{
+    const p=papers[r.paper]||(papers[r.paper]={paper:r.paper,title:r.paper_title,subject_id:r.subject_id,items:[],secs:[]});
+    p.items.push(r);if(!p.secs.includes(r.section))p.secs.push(r.section);
+  });
+  const list=Object.values(papers);
+  body.innerHTML=`<div class="pp-wrap">
+    <div class="pp-head"><button class="pp-back" onclick="renderDashboard()">← Back</button><h2>📄 Past Papers</h2></div>
+    <p style="font-size:14px;color:var(--gray500);margin:0 0 18px;line-height:1.6;">Every question exactly as it appears in the test bank, in the same order. MCQs keep their original options; written questions are marked automatically — synonyms, abbreviations and small spelling mistakes count — and you can override the mark if you think you were right.</p>
+    ${!list.length?'<div class="empty-state"><div class="esi">📭</div><p>No past papers for this rotation yet.</p></div>':
+    list.map(p=>{
+      const ans=ppLoadAns(p.paper);
+      const done=p.items.filter(i=>ans[i.id]).length,right=p.items.filter(i=>ans[i.id]?.ok).length;
+      const subj=allSubjects.find(s=>s.id===p.subject_id);
+      const nW=p.items.filter(i=>i.qtype==='written').length;
+      return `<div class="pp-paper">
+        <h3>${escHtml(p.title)}</h3>
+        <div style="font-size:13px;color:var(--gray500);">${escHtml(subj?.name||'')} · ${p.items.length} questions · ${p.items.length-nW} MCQ · ${nW} written</div>
+        ${done?`<div style="font-size:13px;color:var(--gray600);margin-top:8px;">Progress: <strong>${done}/${p.items.length}</strong> answered · <strong>${right}</strong> correct</div>`:''}
+        <div class="pp-secs">
+          <button class="pp-sec-btn" style="border-color:var(--navy2);background:var(--navy2);color:white;" onclick="ppStart('${p.paper}',null)">${done&&done<p.items.length?'Continue full paper':'Start full paper'}<small style="color:rgba(255,255,255,0.7);">all ${p.items.length} questions</small></button>
+          ${p.secs.map(s=>{const its=p.items.filter(i=>i.section===s);const d=its.filter(i=>ans[i.id]).length;
+            return `<button class="pp-sec-btn" onclick="ppStart('${p.paper}',${JSON.stringify(s).replace(/"/g,'&quot;')})">${escHtml(s)}<small>${its.length} questions${d?` · ${d} done`:''}</small></button>`;}).join('')}
+        </div>
+        ${done?`<div style="margin-top:10px;"><button class="pp-link" style="color:var(--red);" onclick="ppReset('${p.paper}')">Reset my answers for this paper</button></div>`:''}
+      </div>`;}).join('')}
+  </div>`;
+}
+function ppReset(paper){
+  if(!confirm('Clear all your answers for this paper?'))return;
+  try{localStorage.removeItem(ppStoreKey(paper));}catch(e){}
+  showPastPapers(false);
+}
+async function ppStart(paper,section,onlyIds){
+  const body=document.getElementById('homeBody');
+  body.innerHTML='<div class="spinner-wrap"><div class="spinner"></div></div>';
+  const{data,error}=await sb.from('past_paper_items').select('*').eq('paper',paper).order('seq');
+  if(error||!data?.length){toast('Could not load this paper.');showPastPapers(false);return;}
+  let items=section?data.filter(i=>i.section===section):data;
+  if(onlyIds)items=items.filter(i=>onlyIds.includes(i.id));
+  const cids=[...new Set(items.map(i=>i.practice_custom_id).filter(c=>c&&PPX[c]===undefined))];
+  if(cids.length){
+    const{data:ex}=await sb.from('questions').select('custom_id,explanation,take_home_message').in('custom_id',cids);
+    (ex||[]).forEach(q=>{PPX[q.custom_id]=q;});
+    cids.forEach(c=>{if(PPX[c]===undefined)PPX[c]=null;});
+  }
+  const ans=ppLoadAns(paper);
+  const firstOpen=items.findIndex(i=>!ans[i.id]);
+  PP={paper,title:data[0].paper_title,section,items,ans,cur:firstOpen<0?0:firstOpen,draft:{}};
+  history.pushState({page:'papers'},'','#papers');
+  ppRender();
+}
+function ppGo(i){if(!PP)return;ppSaveDraft();PP.cur=Math.max(0,Math.min(PP.items.length-1,i));ppRender();window.scrollTo({top:0,behavior:'smooth'});}
+function ppSaveDraft(){const ta=document.getElementById('pp-ta');if(ta&&PP&&!PP.ans[PP.items[PP.cur].id])PP.draft[PP.items[PP.cur].id]=ta.value;}
+function ppPick(i){
+  const it=PP.items[PP.cur];if(PP.ans[it.id])return;
+  const correct=(it.correct||[]).map(Number);
+  PP.ans[it.id]={c:i,ok:correct.includes(i)};ppSaveAns();ppRender();
+}
+function ppCheck(){
+  const it=PP.items[PP.cur];if(PP.ans[it.id])return;
+  const ta=document.getElementById('pp-ta');const txt=(ta?.value||'').trim();
+  if(!txt){toast('Type your answer first.');ta?.focus();return;}
+  PP.ans[it.id]={t:txt,ok:ppCheckWritten(txt,it.accept)};delete PP.draft[it.id];ppSaveAns();ppRender();
+}
+function ppReveal(){
+  const it=PP.items[PP.cur];if(PP.ans[it.id])return;
+  const ta=document.getElementById('pp-ta');
+  PP.ans[it.id]={t:(ta?.value||'').trim(),ok:false,skipped:true};ppSaveAns();ppRender();
+}
+function ppOverride(){
+  const it=PP.items[PP.cur];const a=PP.ans[it.id];if(!a)return;
+  a.ok=!a.ok;a.ov=!a.ov;ppSaveAns();ppRender();
+}
+function ppRetry(){
+  const it=PP.items[PP.cur];const a=PP.ans[it.id];
+  if(a&&a.t)PP.draft[it.id]=a.t;
+  delete PP.ans[it.id];ppSaveAns();ppRender();
+}
+function ppRender(){
+  if(!PP)return;
+  const body=document.getElementById('homeBody');
+  const items=PP.items,it=items[PP.cur],a=PP.ans[it.id];
+  const answered=items.filter(i=>PP.ans[i.id]).length,right=items.filter(i=>PP.ans[i.id]?.ok).length;
+  const pct=Math.round(answered/items.length*100);
+  let answerHtml='';
+  if(it.qtype==='mcq'){
+    const correct=(it.correct||[]).map(Number);
+    answerHtml=`<div class="opts">${(it.options||[]).map((o,i)=>{
+      let cls='opt';
+      if(a){if(correct.includes(i))cls+=' show-ans';if(i===a.c)cls+=a.ok?' correct':' wrong';}
+      return `<button class="${cls}" ${a?'disabled':''} onclick="ppPick(${i})"><span class="L">${LTRS[i]}</span><span class="opt-txt">${escHtml(o)}</span></button>`;
+    }).join('')}</div>`;
+  }else{
+    const val=a?(a.t||''):(PP.draft[it.id]||'');
+    answerHtml=`<textarea class="pp-ta" id="pp-ta" placeholder="Type your answer…" ${a?'readonly':''} onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();ppCheck();}">${escHtml(val)}</textarea>
+      ${!a?`<div class="pp-row"><button class="sub-btn" style="margin-top:0;" onclick="ppCheck()">Check answer</button><button class="pp-link" onclick="ppReveal()">Show answer without trying</button><span style="font-size:12px;color:var(--gray400);">Enter to check · Shift+Enter for a new line</span></div>`:''}`;
+  }
+  let fb='';
+  if(a){
+    const x=it.practice_custom_id?PPX[it.practice_custom_id]:null;
+    const verdict=a.skipped?'Answer shown':(a.ok?(a.ov?'✓ Marked correct by you':'✓ Correct!'):(a.ov?'✗ Marked wrong by you':'✗ Not quite'));
+    const correctLetters=(it.correct||[]).map(n=>LTRS[n]).join(' or ');
+    fb=`<div class="exp-box">
+      <div class="exp-verdict ${a.ok?'verdict-ok':'verdict-bad'}">${verdict}${it.qtype==='mcq'&&!a.ok?' — correct answer: '+correctLetters:''}</div>
+      ${it.qtype==='written'?`<div class="exp-sec"><div class="exp-sec-title">Answer key</div><div class="pp-key" style="margin-top:0;">${escHtml(it.model_answer||'')}</div>
+        <div class="pp-row" style="margin-top:8px;">
+          ${!a.skipped?`<button class="pp-link" onclick="ppOverride()">${a.ok?'Actually I was wrong — mark it wrong':'I was right — count it as correct'}</button>`:''}
+          <button class="pp-link" onclick="ppRetry()">Try again</button>
+        </div></div>`:''}
+      ${it.note_html?`<div class="exp-sec"><div class="exp-sec-title">Note on this question</div><div class="pp-note" style="margin-top:0;">${it.note_html}</div></div>`:''}
+      ${x&&x.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body">${mdFmt(x.explanation)}</div></div>`:''}
+      ${x&&x.take_home_message?`<div class="exp-sec"><div class="exp-sec-title">Take-Home Message</div><div class="takehome">${mdFmt(x.take_home_message)}</div></div>`:''}
+    </div>`;
+  }
+  const last=PP.cur===items.length-1;
+  body.innerHTML=`<div class="pp-wrap">
+    <div class="pp-head">
+      <button class="pp-back" onclick="ppSaveDraft();showPastPapers()">← Papers</button>
+      <h2>${escHtml(PP.section||PP.title)}</h2>
+      <span class="pp-score">✓ ${right} / ${answered} · ${answered}/${items.length} done</span>
+    </div>
+    <div class="pp-bar"><div style="width:${pct}%"></div></div>
+    <div class="pp-grid">${items.map((q,i)=>{const s=PP.ans[q.id];
+      return `<button class="pp-dot${i===PP.cur?' cur':''}${s?(s.ok?' ok':' bad'):''}" title="${escHtml(q.section)} ${ppLabel(q)}" onclick="ppGo(${i})">${ppLabel(q).slice(1)}</button>`;}).join('')}</div>
+    <div class="pp-card">
+      <div class="pp-meta">
+        <span class="pp-chip sec">${escHtml(it.section)}</span>
+        <span class="pp-chip">${ppLabel(it)}</span>
+        ${it.source?`<span class="pp-chip">${escHtml(it.source)}</span>`:''}
+        <span class="pp-chip type">${it.qtype==='mcq'?'MCQ':'Written'}</span>
+      </div>
+      ${it.case_html?`<div class="pp-case qtext">${it.case_html}</div>`:''}
+      <div class="pp-prompt">${it.part?`<span style="color:var(--navy2);">${it.part})</span> `:''}${it.prompt_html}</div>
+      ${answerHtml}
+      ${fb}
+      <div class="pp-nav">
+        <button class="pp-back" ${PP.cur===0?'disabled style="opacity:.4;"':''} onclick="ppGo(PP.cur-1)">← Previous</button>
+        ${last?`<button class="next-btn" style="margin-top:0;" onclick="ppSaveDraft();ppResults()">See results</button>`
+              :`<button class="next-btn" style="margin-top:0;" onclick="ppGo(PP.cur+1)">Next →</button>`}
+      </div>
+    </div>
+  </div>`;
+  if(it.qtype==='written'&&!a){const ta=document.getElementById('pp-ta');if(ta&&window.matchMedia('(pointer:fine)').matches)ta.focus();}
+}
+function ppResults(){
+  if(!PP)return;
+  const items=PP.items;
+  const answered=items.filter(i=>PP.ans[i.id]).length,right=items.filter(i=>PP.ans[i.id]?.ok).length;
+  const secs=[...new Set(items.map(i=>i.section))];
+  const wrong=items.filter(i=>PP.ans[i.id]&&!PP.ans[i.id].ok);
+  const body=document.getElementById('homeBody');
+  body.innerHTML=`<div class="pp-wrap">
+    <div class="pp-head"><button class="pp-back" onclick="showPastPapers()">← Papers</button><h2>Results — ${escHtml(PP.section||PP.title)}</h2></div>
+    <div class="pp-card">
+      <div style="text-align:center;padding:6px 0 16px;">
+        <div style="font-size:40px;font-weight:800;color:var(--navy2);">${answered?Math.round(right/answered*100):0}%</div>
+        <div style="font-size:14px;color:var(--gray500);">${right} correct out of ${answered} answered · ${items.length-answered} not answered</div>
+      </div>
+      ${secs.map(s=>{const its=items.filter(i=>i.section===s);const d=its.filter(i=>PP.ans[i.id]).length,r=its.filter(i=>PP.ans[i.id]?.ok).length;
+        return `<div style="display:flex;justify-content:space-between;padding:9px 2px;border-top:1px solid var(--gray100);font-size:14px;"><span>${escHtml(s)}</span><strong>${r} / ${d}${d<its.length?` <span style="font-weight:400;color:var(--gray400);">(of ${its.length})</span>`:''}</strong></div>`;}).join('')}
+      ${wrong.length?`<div style="margin-top:14px;font-size:13px;font-weight:700;color:var(--gray600);">To review:</div>
+        <div class="pp-grid" style="margin-top:8px;">${wrong.map(w=>`<button class="pp-dot bad" title="${escHtml(w.section)}" onclick="ppGo(${items.indexOf(w)})">${escHtml(w.section.split(' ')[0])} ${ppLabel(w)}</button>`).join('')}</div>`:''}
+      <div class="pp-row" style="margin-top:16px;">
+        ${wrong.length?`<button class="next-btn" style="margin-top:0;" onclick="ppRetryWrong()">Retry the ${wrong.length} wrong one${wrong.length!==1?'s':''}</button>`:''}
+        <button class="pp-back" onclick="ppGo(0)">Back to question 1</button>
+      </div>
+    </div>
+  </div>`;
+}
+function ppRetryWrong(){
+  if(!PP)return;
+  const ids=PP.items.filter(i=>PP.ans[i.id]&&!PP.ans[i.id].ok).map(i=>i.id);
+  ids.forEach(id=>{const a=PP.ans[id];if(a&&a.t)PP.draft[id]=a.t;delete PP.ans[id];});
+  ppSaveAns();
+  PP.items=PP.items.filter(i=>ids.includes(i.id));PP.cur=0;ppRender();
 }
 
 async function goMyExams(){
@@ -6090,6 +6436,7 @@ async function duplicateQ(id){
   delete copy.id;
   delete copy.created_at;
   copy.custom_id=copy.custom_id?copy.custom_id+'-copy':'';
+  copy.case_key=null;copy.case_part=null; // a duplicate is a standalone question, not another part of the case
   const{error}=await sb.from('questions').insert(copy);
   if(error){toast('Error: '+error.message);return;}
   toast('Question duplicated! ✓');loadQTable();
@@ -7098,6 +7445,47 @@ function rteGetHTML(edId){
 function rteSetHTML(edId,html){
     const el=document.getElementById(edId);
   if(el)el.innerHTML=html;}
+
+// ═══════════════════════════════════════════════════════════════
+//  IMAGE VIEWER — tap any image in a question, case or explanation to open it full screen
+// ═══════════════════════════════════════════════════════════════
+function openLightbox(src,alt){
+  let lb=document.getElementById('img-lightbox');
+  if(!lb){
+    lb=document.createElement('div');lb.id='img-lightbox';
+    lb.innerHTML='<button class="lb-close" title="Close (Esc)" aria-label="Close">✕</button><img id="lb-img" alt=""><div class="lb-hint">Tap the image to zoom · tap outside or press Esc to close</div>';
+    document.body.appendChild(lb);
+    lb.addEventListener('click',function(ev){
+      if(ev.target.id==='lb-img'){toggleLightboxZoom();return;}
+      closeLightbox();
+    });
+  }
+  const im=document.getElementById('lb-img');
+  im.src=src;im.alt=alt||'';
+  im.style.width='';lb.classList.remove('zoomed');
+  lb.classList.add('open');lb.scrollTop=0;lb.scrollLeft=0;
+  document.body.style.overflow='hidden';
+}
+function toggleLightboxZoom(){
+  const lb=document.getElementById('img-lightbox'),im=document.getElementById('lb-img');if(!lb||!im)return;
+  if(lb.classList.contains('zoomed')){lb.classList.remove('zoomed');im.style.width='';return;}
+  const fit=im.getBoundingClientRect().width||im.naturalWidth;
+  const target=Math.max(im.naturalWidth||0,Math.round(fit*2));
+  lb.classList.add('zoomed');im.style.width=target+'px';
+}
+function closeLightbox(){
+  const lb=document.getElementById('img-lightbox');if(!lb)return;
+  lb.classList.remove('open','zoomed');document.body.style.overflow='';
+}
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape')closeLightbox();});
+document.addEventListener('click',function(ev){
+  const t=ev.target;if(!t||t.tagName!=='IMG'||!t.closest)return;
+  if(!t.closest('.qtext,.exp-body,.takehome,.pp-case,.uw-explain-wrap,.oa-item'))return;
+  if(t.closest('.opt,.rte-editor,[contenteditable="true"]'))return; // option images select the option; editor images stay editable
+  if((typeof eHLMode!=='undefined'&&eHLMode)||(typeof drawMode!=='undefined'&&drawMode))return;
+  ev.preventDefault();ev.stopPropagation();
+  openLightbox(t.currentSrc||t.src,t.alt);
+});
 </script>
 </body>
 </html>
