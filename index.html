@@ -3600,6 +3600,10 @@ function ppCheckWritten(answer,accept){
   if(!aw.length||!accept)return false;
   for(const ph of (accept.reject||[]))if(ppPhraseAt(aw,ph)>=0)return false;
   for(const rule of (accept.rules||[])){
+    if(rule.min){ // "name any N of these" — count how many different groups the answer covers
+      if(rule.all.filter(g=>ppGroupAt(aw,g)>=0).length>=rule.min)return true;
+      continue;
+    }
     let ok=true,last=-1;
     for(const g of rule.all){const p=ppGroupAt(aw,g);if(p<0||(rule.ordered&&p<last)){ok=false;break;}last=p;}
     if(ok)return true;
@@ -3629,7 +3633,8 @@ async function showPastPapers(push=true){
     const p=papers[r.paper]||(papers[r.paper]={paper:r.paper,title:r.paper_title,subject_id:r.subject_id,items:[],secs:[]});
     p.items.push(r);if(!p.secs.includes(r.section))p.secs.push(r.section);
   });
-  const list=Object.values(papers);
+  // Biggest collection (the full test bank) first, then the shorter papers in name order.
+  const list=Object.values(papers).sort((a,b)=>(b.items.length>=40)-(a.items.length>=40)||a.title.localeCompare(b.title,undefined,{numeric:true}));
   body.innerHTML=`<div class="pp-wrap">
     <div class="pp-head"><button class="pp-back" onclick="renderDashboard()">← Back</button><h2>📄 Past Papers</h2></div>
     <p style="font-size:14px;color:var(--gray500);margin:0 0 18px;line-height:1.6;">Every question exactly as it appears in the test bank, in the same order. MCQs keep their original options; written questions are marked automatically — synonyms, abbreviations and small spelling mistakes count — and you can override the mark if you think you were right.</p>
