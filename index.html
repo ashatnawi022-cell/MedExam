@@ -2590,12 +2590,13 @@ async function doRegister(){
   const{data,error}=await sb.auth.signUp({email,password:pass,options:{data:{full_name:name}}});
   if(error){setErr('regErr',error.message);return;}
   if(data?.user){
-    await sb.from('profiles').upsert({id:data.user.id,email,full_name:name,university:uni,year_of_study:year,status:'pending'});
-    // show pending message instead of logging in
-    const ok=document.getElementById('regOk');
-    ok.textContent='Account created! You will be able to access the platform once an admin approves your account.';
-    ok.classList.add('show');
+    await sb.from('profiles').upsert({id:data.user.id,email,full_name:name,university:uni,year_of_study:year});
     document.getElementById('regPass').value='';
+    // accounts are auto-approved: go straight in when signUp returned a session
+    if(data.session){await initApp();return;}
+    const ok=document.getElementById('regOk');
+    ok.textContent='Account created! You can sign in now.';
+    ok.classList.add('show');
   } else {
     const ok=document.getElementById('regOk');ok.textContent='Account created! Check your email then sign in.';ok.classList.add('show');
   }
