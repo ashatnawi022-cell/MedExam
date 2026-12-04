@@ -987,6 +987,7 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
       <option value="psychiatry">Psychiatry</option>
       <option value="pediatrics">Pediatrics</option>
       <option value="obstetrics_gynecology">Obstetrics and Gynecology</option>
+      <option value="health_economics">Health Economics &amp; Policies</option>
     </select>
     <span id="adm-scope-badge" class="admin-scope-badge" style="display:none;"></span>
   </div>
@@ -1209,6 +1210,7 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
             <option value="psychiatry">Psychiatry</option>
             <option value="pediatrics">Pediatrics</option>
             <option value="obstetrics_gynecology">Obstetrics and Gynecology</option>
+            <option value="health_economics">Health Economics &amp; Policies</option>
           </select>
         </div>
       </div>
@@ -2120,6 +2122,7 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
       <option value="psychiatry">Psychiatry</option>
       <option value="pediatrics">Pediatrics</option>
       <option value="obstetrics_gynecology">Obstetrics and Gynecology</option>
+      <option value="health_economics">Health Economics &amp; Policies</option>
     </select>
     <span id="adm-scope-badge" class="admin-scope-badge" style="display:none;"></span>
   </div>
@@ -6059,7 +6062,7 @@ function applyAdminScope(){
   if(!adminTrack){badge.style.display='none';return;}
   const trackLabel=adminTrack==='usmle'?'USMLE':'UJ';
   const yearLabel=adminYear?` · Year ${adminYear}`:'';
-  const rotMap={internal_medicine:'Internal Medicine',surgery:'Surgery',anesthesia:'Anesthesia',neurology:'Neurology',special_surgeries:'Special Surgeries',selected_medical_specialties:'Selected Medical Specialties',psychiatry:'Psychiatry',pediatrics:'Pediatrics',obstetrics_gynecology:'Obstetrics and Gynecology'};
+  const rotMap={internal_medicine:'Internal Medicine',surgery:'Surgery',anesthesia:'Anesthesia',neurology:'Neurology',special_surgeries:'Special Surgeries',selected_medical_specialties:'Selected Medical Specialties',psychiatry:'Psychiatry',pediatrics:'Pediatrics',obstetrics_gynecology:'Obstetrics and Gynecology',health_economics:'Health Economics & Policies'};
   const rotLabel=adminRotation?` · ${rotMap[adminRotation]||adminRotation}`:(adminTrack==='ju'&&adminYear>=4?' · All Rotations':'');
   badge.textContent=`📌 ${trackLabel}${yearLabel}${rotLabel}`;
   badge.style.display='inline-block';
