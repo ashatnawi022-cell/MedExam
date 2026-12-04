@@ -2644,7 +2644,7 @@ let selDisciplines=new Set(); // selected discipline ids (empty = all)
 let selCategories={};         // systemId -> Set of category ids
 let subjectCategories={};     // systemId -> [{id,name}]
 // Topics named "Extra…" are optional side topics: shown apart, never ticked by default, left out of random mode.
-function isExtraCat(c){return /^extra/i.test((c&&c.name)||'');}
+function isExtraCat(c){return /^extra[\s(]/i.test((c&&c.name)||'');}
 function defaultCatSet(sid){return new Set((subjectCategories[sid]||[]).filter(c=>!isExtraCat(c)).map(c=>c.id));}
 function extraCatIds(){const o=new Set();Object.values(subjectCategories).forEach(a=>a.forEach(c=>{if(isExtraCat(c))o.add(c.id);}));return o;}
 let categoryCounts={};        // categoryId -> {all,new,wrong,flagged} — for topic badges
