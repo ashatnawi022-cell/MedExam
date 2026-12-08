@@ -6565,7 +6565,7 @@ async function confirmQuickAddTopic(){
 // rotation this scheme covers so far) + a topic code (each topic's fixed rank among this
 // rotation's categories, ordered by created_at/id so it never shifts for existing topics) +
 // a 4-digit sequence that's shared/continuous across the WHOLE rotation, not per topic.
-// Rotation codes so far: 00 = Obstetrics and Gynecology, 01 = Emergency Medicine, 02 = Health Economics (Midterm).
+// Rotation codes so far: 00 = Obstetrics and Gynecology, 01 = Emergency Medicine, 02 = Health Economics (Midterm), 03 = Therapeutics (Midterm).
 const OBGYN_SUBJECT_ID='ddfa98f1-b644-4550-a1c0-d9d0da7b79b4';
 const EM_SUBJECT_ID='2d380afe-b2d3-4b55-ad3b-de3e22d6b00e';
 const HE_MID_SUBJECT_ID='66e9dead-c012-4eac-b8b5-9e3221ae0071';
@@ -6576,7 +6576,7 @@ async function autoFillQuestionId(){
   const subjId=document.getElementById('qm-subj')?.value;
   if(!catId){toast('Pick a Topic first.');return;}
   const rot=QID_ROTATION_CODES[subjId];
-  if(!rot){toast('Auto-ID is only set up for Obstetrics and Gynecology, Emergency Medicine and Health Economics Midterm (Year 5) so far — enter an id manually for other rotations.',3500);return;}
+  if(!rot){toast('Auto-ID is only set up for Obstetrics and Gynecology, Emergency Medicine, Health Economics Midterm and Therapeutics Midterm (Year 5) so far — enter an id manually for other rotations.',3500);return;}
   const prefix='5'+rot;
   const{data:cats,error:e1}=await sb.from('categories').select('id,created_at').eq('subject_id',subjId).order('created_at').order('id');
   if(e1){toast('Error: '+e1.message);return;}
