@@ -987,7 +987,7 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
       <option value="psychiatry">Psychiatry</option>
       <option value="pediatrics">Pediatrics</option>
       <option value="obstetrics_gynecology">Obstetrics and Gynecology</option>
-      <option value="health_economics">Health Economics &amp; Policies</option>
+      <option value="health_economics">Health Economics &amp; Policies</option><option value="therapeutics">Therapeutics</option>
     </select>
     <span id="adm-scope-badge" class="admin-scope-badge" style="display:none;"></span>
   </div>
@@ -1210,7 +1210,7 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
             <option value="psychiatry">Psychiatry</option>
             <option value="pediatrics">Pediatrics</option>
             <option value="obstetrics_gynecology">Obstetrics and Gynecology</option>
-            <option value="health_economics">Health Economics &amp; Policies</option>
+            <option value="health_economics">Health Economics &amp; Policies</option><option value="therapeutics">Therapeutics</option>
           </select>
         </div>
       </div>
@@ -2122,7 +2122,7 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
       <option value="psychiatry">Psychiatry</option>
       <option value="pediatrics">Pediatrics</option>
       <option value="obstetrics_gynecology">Obstetrics and Gynecology</option>
-      <option value="health_economics">Health Economics &amp; Policies</option>
+      <option value="health_economics">Health Economics &amp; Policies</option><option value="therapeutics">Therapeutics</option>
     </select>
     <span id="adm-scope-badge" class="admin-scope-badge" style="display:none;"></span>
   </div>
@@ -2859,6 +2859,7 @@ const JU_ROTATIONS_BY_YEAR={
     {id:'pediatrics',name:'Pediatrics',icon:'👶'},
     {id:'obstetrics_gynecology',name:'Obstetrics and Gynecology',icon:'🤰'},
     {id:'health_economics',name:'Health Economics & Policies',icon:'💰'},
+    {id:'therapeutics',name:'Therapeutics',icon:'💊'},
   ],
 };
 function showJURotationSelect(){
@@ -6087,7 +6088,7 @@ function applyAdminScope(){
   if(!adminTrack){badge.style.display='none';return;}
   const trackLabel=adminTrack==='usmle'?'USMLE':'UJ';
   const yearLabel=adminYear?` · Year ${adminYear}`:'';
-  const rotMap={internal_medicine:'Internal Medicine',surgery:'Surgery',anesthesia:'Anesthesia',neurology:'Neurology',special_surgeries:'Special Surgeries',selected_medical_specialties:'Selected Medical Specialties',psychiatry:'Psychiatry',pediatrics:'Pediatrics',obstetrics_gynecology:'Obstetrics and Gynecology',health_economics:'Health Economics & Policies'};
+  const rotMap={internal_medicine:'Internal Medicine',surgery:'Surgery',anesthesia:'Anesthesia',neurology:'Neurology',special_surgeries:'Special Surgeries',selected_medical_specialties:'Selected Medical Specialties',psychiatry:'Psychiatry',pediatrics:'Pediatrics',obstetrics_gynecology:'Obstetrics and Gynecology',health_economics:'Health Economics & Policies',therapeutics:'Therapeutics'};
   const rotLabel=adminRotation?` · ${rotMap[adminRotation]||adminRotation}`:(adminTrack==='ju'&&adminYear>=4?' · All Rotations':'');
   badge.textContent=`📌 ${trackLabel}${yearLabel}${rotLabel}`;
   badge.style.display='inline-block';
@@ -6568,7 +6569,8 @@ async function confirmQuickAddTopic(){
 const OBGYN_SUBJECT_ID='ddfa98f1-b644-4550-a1c0-d9d0da7b79b4';
 const EM_SUBJECT_ID='2d380afe-b2d3-4b55-ad3b-de3e22d6b00e';
 const HE_MID_SUBJECT_ID='66e9dead-c012-4eac-b8b5-9e3221ae0071';
-const QID_ROTATION_CODES={[OBGYN_SUBJECT_ID]:'00',[EM_SUBJECT_ID]:'01',[HE_MID_SUBJECT_ID]:'02'};
+const TH_MID_SUBJECT_ID='42876c8a-7d33-4985-bb5b-15222028cb03';
+const QID_ROTATION_CODES={[OBGYN_SUBJECT_ID]:'00',[EM_SUBJECT_ID]:'01',[HE_MID_SUBJECT_ID]:'02',[TH_MID_SUBJECT_ID]:'03'};
 async function autoFillQuestionId(){
   const catId=document.getElementById('qm-cat')?.value;
   const subjId=document.getElementById('qm-subj')?.value;
