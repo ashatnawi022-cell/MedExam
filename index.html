@@ -581,14 +581,14 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
 #examPage[data-theme="uworld"] .opt:disabled .opt-txt,
 #examPage[data-theme="uworld"] .opt:disabled .L,
 #examPage[data-theme="uworld"] .opt:disabled .uw-choice-text{opacity:1!important;-webkit-text-fill-color:currentColor!important;}
-#examPage[data-theme="uworld"] .opt-txt{color:var(--uw-text-primary)!important;font-weight:500;}
+#examPage[data-theme="uworld"] .opt-txt{color:var(--uw-text-primary)!important;font-weight:400;}
 
 /* Item C/D: dedicated selection radio (left of the letter) — filled with a plain dark
    dot while choosing, recolored green/red once graded; separate from the letter/text
    click target below, which toggles a strike-through instead of selecting. */
 .uw-radio{width:20px;height:20px;border-radius:50%;flex-shrink:0;border:1.5px solid var(--uw-radio-border);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
 .uw-radio-dot{width:10px;height:10px;border-radius:50%;display:block;}
-.uw-choice-text{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0;}
+.uw-choice-text{flex:1;display:flex;align-items:flex-start;gap:8px;cursor:pointer;min-width:0;}
 .uw-strike-badge{width:14px;height:14px;border-radius:50%;background:var(--uw-incorrect);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .uw-opt-mark{width:18px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;}
 .uw-opt-mark.uw-check{color:var(--uw-correct);}
@@ -652,6 +652,61 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
    elsewhere in the base stylesheet regardless of source order. */
 #examPage[data-theme="uworld"],#examPage[data-theme="uworld"] *{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif!important;}
 
+
+/* UWorld explanation layout (stats strip + plain flowing explanation) */
+#examPage[data-theme="uworld"]{--uw-page-bg:#ffffff;}
+.uw-stats{display:flex;flex-wrap:wrap;border:1px solid var(--uw-border);border-radius:4px;margin:22px 0 26px;background:#fff;}
+.uw-stat{flex:1 1 170px;display:flex;align-items:center;gap:12px;padding:12px 18px;border-left:1px solid var(--uw-border);min-width:0;}
+.uw-stat:first-child{border-left:none;}
+.uw-stat-ic{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;flex-shrink:0;}
+.uw-stat-res.ok .uw-stat-ic{background:var(--uw-correct);color:#fff;}
+.uw-stat-res.bad .uw-stat-ic{background:var(--uw-incorrect);color:#fff;}
+.uw-ic-mute{background:#eef0f4;color:#5b6270;font-size:16px;}
+.uw-stat-big{font-size:17px;font-weight:700;color:var(--uw-text-primary);line-height:1.2;word-break:break-word;}
+.uw-stat-res.ok .uw-stat-big{color:var(--uw-correct);}
+.uw-stat-res.bad .uw-stat-big{color:var(--uw-incorrect);}
+.uw-stat-sm{font-size:12.5px;color:var(--uw-text-secondary);margin-top:2px;}
+.uw-exp{border-top:1px solid var(--uw-border);padding-top:18px;margin-bottom:22px;}
+.uw-exp-h{font-size:18px;font-weight:700;color:var(--uw-text-primary);margin-bottom:12px;}
+.uw-exp-body{font-size:16.5px;line-height:1.75;color:var(--uw-text-primary);user-select:text;}
+.uw-exp-body p{margin:0 0 14px;}
+.uw-exp-body ul,.uw-exp-body ol{padding-left:22px;margin:0 0 14px;}
+.uw-ch-p b{font-weight:700;}
+.uw-ch-p b.uw-ch-ok{color:var(--uw-correct);}
+.uw-edu{border-top:1px solid var(--uw-border);padding-top:16px;margin-top:6px;}
+.uw-edu-lbl{font-size:16.5px;font-weight:700;color:var(--uw-text-primary);margin-bottom:6px;}
+.uw-refs{border-top:1px solid var(--uw-border);margin-top:8px;padding-top:12px;font-size:13.5px;line-height:1.65;color:var(--uw-text-secondary);}
+.uw-refs p{margin:0 0 4px;}
+.uw-refs a{color:#2a5db0;text-decoration:underline;}
+.uw-foot{display:flex;border:1px solid var(--uw-border);border-radius:4px;margin-top:18px;}
+.uw-foot>div{flex:1;padding:10px 16px;}
+.uw-foot-v{font-size:14.5px;font-weight:600;color:var(--uw-text-primary);}
+.uw-foot-k{font-size:12px;color:var(--uw-text-secondary);margin-top:2px;}
+@media(max-width:700px){
+.uw-stats{margin:16px 0 20px;}
+.uw-stat{flex:1 1 45%;padding:9px 10px;gap:8px;}
+.uw-stat:nth-child(3){border-left:none;}
+.uw-stat:nth-child(n+3){border-top:1px solid var(--uw-border);}
+.uw-stat .uw-ic-mute{display:none;}
+.uw-stat-ic{width:26px;height:26px;font-size:14px;}
+.uw-stat-big{font-size:15px;word-break:normal;overflow-wrap:anywhere;}
+.uw-stat-sm{font-size:11.5px;}
+.uw-exp-body,.uw-edu-lbl{font-size:16px;line-height:1.6;}
+.uw-exp-h{font-size:17px;}
+#examPage[data-theme="uworld"] .topbar{padding:8px 10px;column-gap:8px;}
+#examPage[data-theme="uworld"] .uw-topbar-center{position:static;transform:none;margin-left:auto;gap:2px;}
+#examPage[data-theme="uworld"] .uw-nav-btn{padding:2px 8px;}
+#examPage[data-theme="uworld"] .uw-toolrow{width:100%;justify-content:flex-start;gap:6px;}
+#examPage[data-theme="uworld"] .uw-tool-btn[onclick^="uwComingSoon"]{display:none;}
+#examPage[data-theme="uworld"] .uw-block-bar{padding:6px 10px;font-size:11px;}
+#examPage[data-theme="uworld"] .uw-block-time{white-space:nowrap;}
+#examPage[data-theme="uworld"] .qcard{padding:14px 12px;}
+#examPage[data-theme="uworld"] .opts{padding:4px 6px;}
+#examPage[data-theme="uworld"] .opt{padding:9px 4px;gap:6px;}
+#examPage[data-theme="uworld"] .uw-choice-text{gap:5px;}
+.uw-opt-mark{width:12px;}
+.uw-opt-pct{padding:2px 6px;margin-left:2px;}
+}
 /* -- END EXAM THEMES -- */
 .locked-note{margin:14px 0 4px;padding:10px 14px;border:1px solid var(--gray200);border-radius:8px;background:var(--gray50);color:var(--gray600);font-size:13px;}
 #sus-overlay{position:fixed;inset:0;z-index:5000;align-items:center;justify-content:center;background:rgba(15,23,42,0.35);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);}
@@ -4639,31 +4694,27 @@ async function eRenderQ(){
     if(uw){
       const correctRateTxt=statTotal>0?Math.round((statCounts[q.correct_answer]||0)/statTotal*100)+'%':'—';
       const timeSpentTxt=efmt(ES.qTimes[cur]||0);
-      expHtml=`<div class="uw-metrics-grid">
-        <div class="uw-metric-card" style="background:${ok?'var(--uw-metric-result-correct-bg)':'var(--uw-metric-result-bg)'};">
-          <div class="uw-metric-val" style="color:${ok?'var(--uw-metric-result-correct-text)':'var(--uw-metric-result-text)'};">${ok?'Correct':'Incorrect'}</div>
-          <div class="uw-metric-label" style="color:${ok?'var(--uw-metric-result-correct-text)':'var(--uw-metric-result-text)'};">Correct: ${LTRS[q.correct_answer]}</div>
-        </div>
-        <div class="uw-metric-card" style="background:var(--uw-metric-rate-bg);">
-          <div class="uw-metric-val" style="color:var(--uw-metric-rate-text);">${correctRateTxt}</div>
-          <div class="uw-metric-label" style="color:var(--uw-metric-rate-text);">Correct Rate</div>
-        </div>
-        <div class="uw-metric-card" style="background:var(--uw-metric-time-bg);">
-          <div class="uw-metric-val" style="color:var(--uw-metric-time-text);">${timeSpentTxt}</div>
-          <div class="uw-metric-label" style="color:var(--uw-metric-time-text);">Time Spent</div>
-        </div>
-        <div class="uw-metric-card" style="background:var(--uw-metric-id-bg);">
-          <div class="uw-metric-val" style="color:var(--uw-metric-id-text);">${qid}</div>
-          <div class="uw-metric-label" style="color:var(--uw-metric-id-text);">Question ID</div>
-        </div>
+      const catLabelU=q.category||'General';
+      // UWorld-style explanation: plain flowing text at the stem's size, choice-by-choice
+      // paragraphs, "Educational objective" after a rule, references + topic footer last.
+      let uwExp=q.explanation||'',uwRefs='';
+      const srcAt=uwExp.indexOf('<div class="q-source">');
+      if(srcAt>=0){uwRefs=uwExp.slice(srcAt);uwExp=uwExp.slice(0,srcAt);}
+      const uwChoices=analysis.map((txt,i)=>txt?`<p class="uw-ch-p"><b class="${i===q.correct_answer?'uw-ch-ok':''}">(Choice ${LTRS[i]})</b> ${mdFmtInline(txt)}</p>`:'').join('');
+      expHtml=`<div class="uw-stats">
+        <div class="uw-stat uw-stat-res ${ok?'ok':'bad'}"><span class="uw-stat-ic">${ok?'✓':'✕'}</span><div><div class="uw-stat-big">${ok?'Correct':'Incorrect'}</div><div class="uw-stat-sm">Correct answer ${LTRS[q.correct_answer]}</div></div></div>
+        <div class="uw-stat"><span class="uw-stat-ic uw-ic-mute">▥</span><div><div class="uw-stat-big">${correctRateTxt}</div><div class="uw-stat-sm">Answered correctly</div></div></div>
+        <div class="uw-stat"><span class="uw-stat-ic uw-ic-mute">◷</span><div><div class="uw-stat-big">${timeSpentTxt}</div><div class="uw-stat-sm">Time Spent</div></div></div>
+        <div class="uw-stat"><span class="uw-stat-ic uw-ic-mute">#</span><div><div class="uw-stat-big">${qid}</div><div class="uw-stat-sm">Question Id</div></div></div>
       </div>
-      <div class="uw-explain-wrap">
-        ${(q.explanation||oaHtml||q.take_home_message)?`<fieldset class="uw-explain-fieldset"><legend>Explanation</legend>
-          ${q.explanation?`<div class="exp-body hlable" style="font-size:14px;line-height:1.7;">${mdFmt(q.explanation)}</div>`:''}
-          ${oaHtml?`<div class="uw-oa-wrap"><div class="exp-sec-title" style="text-transform:uppercase;letter-spacing:0.04em;font-size:12px;font-weight:700;margin-bottom:10px;">Option Analysis</div><div class="oa-list">${oaHtml}</div></div>`:''}
-          ${q.take_home_message?`<div class="uw-edu-card"><div class="uw-edu-title">Educational Objective</div><div class="uw-edu-body hlable">${mdFmt(q.take_home_message)}</div></div>`:''}
-        </fieldset>`:''}
-      </div>
+      ${(uwExp.trim()||uwChoices||q.take_home_message||uwRefs)?`<div class="uw-exp">
+        <div class="uw-exp-h">Explanation</div>
+        ${uwExp.trim()?`<div class="uw-exp-body hlable">${mdFmt(uwExp)}</div>`:''}
+        ${uwChoices?`<div class="uw-exp-body hlable">${uwChoices}</div>`:''}
+        ${q.take_home_message?`<div class="uw-edu"><div class="uw-edu-lbl">Educational objective:</div><div class="uw-exp-body hlable">${mdFmt(q.take_home_message)}</div></div>`:''}
+        ${uwRefs?`<div class="uw-refs">${uwRefs}</div>`:''}
+        <div class="uw-foot"><div><div class="uw-foot-v">${catLabelU}</div><div class="uw-foot-k">Topic</div></div></div>
+      </div>`:''}
       ${navBtnHtml}`;
     }else{
       expHtml=`<div class="exp-box">
