@@ -1137,6 +1137,8 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
       <button class="uw-nav-btn" id="uw-prev-btn" onclick="eNav(ES.cur-1)" disabled><span class="uw-nav-triangle">◀</span><span>Previous</span></button>
       <button class="uw-nav-btn" id="uw-next-btn" onclick="eNav(ES.cur+1)"><span class="uw-nav-triangle">▶</span><span>Next</span></button>
     </div>
+    <div class="md-prog"><span class="md-prog-lbl">Progress</span><div class="md-prog-bar"><div id="md-prog-fill"></div></div><span id="md-prog-pct">0%</span></div>
+    <button class="md-end" onclick="showEModal('end-modal')">End Test</button>
     <div class="uw-toolrow" id="uw-toolrow">
       <button class="uw-tool-btn" onclick="uwToggleFullscreen()" title="Full Screen"><span class="uw-tool-icon">⛶</span><span>Full Screen</span></button>
       <button class="uw-tool-btn" id="uw-tool-hl" onclick="eToggleHL()" title="Highlighter"><span class="uw-tool-icon">🖊</span><span>Highlighter</span></button>
@@ -2016,6 +2018,166 @@ mark{border-radius:2px;padding:0;cursor:pointer;}
 .tbl-grid{display:grid;grid-template-columns:repeat(8,26px);gap:3px;margin-bottom:10px;}
 .tbl-cell{width:26px;height:26px;border:1.5px solid var(--gray200);border-radius:3px;cursor:pointer;}
 .tbl-cell.hov{background:#bae6fd;border-color:#38bdf8;}
+/* ===== TEST VIEWS: standard / modern / exam (all built on the uworld theme) ===== */
+.md-chips,.md-meta,.md-meta2,.nb-mark,.md-prog,.md-end{display:none;}
+.uw-qcol,.uw-ecol{min-width:0;}
+#examPage[data-theme="uworld"] .qtext img{max-width:100%;height:auto;}
+
+/* -- shared: two-column layout once answered (standard + modern, wide screens) -- */
+@media(min-width:980px){
+#examPage[data-theme="uworld"]:not([data-view="exam"]) .qcard.has-exp .uw-ecol .uw-stat{flex:1 1 40%;}
+#examPage[data-theme="uworld"]:not([data-view="exam"]) .qcard.has-exp .uw-ecol .uw-stat{padding:10px 12px;gap:9px;}
+#examPage[data-theme="uworld"]:not([data-view="exam"]) .qcard.has-exp .uw-ecol .uw-ic-mute{display:none;}
+#examPage[data-theme="uworld"]:not([data-view="exam"]) .qcard.has-exp .uw-ecol .uw-stat-big{white-space:nowrap;word-break:normal;font-size:15.5px;}
+#examPage[data-theme="uworld"]:not([data-view="exam"]) .qcard.has-exp .uw-ecol .uw-stat-ic{width:28px;height:28px;font-size:14px;}
+#examPage[data-theme="uworld"]:not([data-view="exam"]) .qcard.has-exp .uw-ecol .uw-stat:nth-child(3){border-left:none;}
+#examPage[data-theme="uworld"]:not([data-view="exam"]) .qcard.has-exp .uw-ecol .uw-stat:nth-child(n+3){border-top:1px solid var(--uw-border);}
+#examPage[data-theme="uworld"][data-view="standard"] .qcard.has-exp,
+#examPage[data-theme="uworld"][data-view="modern"] .qcard.has-exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:26px;align-items:start;}
+#examPage[data-theme="uworld"][data-view="modern"] .qcard.has-exp>.md-chips,
+#examPage[data-theme="uworld"][data-view="modern"] .qcard.has-exp>.md-meta,
+#examPage[data-theme="uworld"][data-view="modern"] .qcard.has-exp>.md-meta2{grid-column:1 / -1;}
+#examPage[data-theme="uworld"][data-view="standard"] .qcard.has-exp .uw-ecol,
+#examPage[data-theme="uworld"][data-view="modern"] .qcard.has-exp .uw-ecol{position:sticky;top:8px;max-height:calc(100vh - 170px);overflow:auto;border:1px solid var(--uw-border);border-radius:6px;padding:4px 20px 18px;background:#fff;}
+#examPage[data-theme="uworld"][data-view="standard"] .qcard.has-exp .uw-stats,
+#examPage[data-theme="uworld"][data-view="modern"] .qcard.has-exp .uw-stats{margin-top:14px;}
+#examPage[data-theme="uworld"][data-view="standard"] .qcard.has-exp .uw-qcol>.next-btn{display:none;}
+}
+
+/* -- STANDARD: answered rows shaded green / red -- */
+#examPage[data-theme="uworld"][data-view="standard"] .opt.correct,
+#examPage[data-theme="uworld"][data-view="standard"] .opt.show-ans,
+#examPage[data-theme="uworld"][data-view="modern"] .opt.correct,
+#examPage[data-theme="uworld"][data-view="modern"] .opt.show-ans{background:#e7f5ea!important;}
+#examPage[data-theme="uworld"][data-view="standard"] .opt.wrong,
+#examPage[data-theme="uworld"][data-view="modern"] .opt.wrong{background:#fdecec!important;}
+
+/* ================= MODERN ================= */
+#examPage[data-theme="uworld"][data-view="modern"]{--uw-header-bg:#2563eb;--uw-page-bg:#f1f5f9;--uw-correct:#16a34a;--uw-incorrect:#dc2626;}
+#examPage[data-theme="uworld"][data-view="modern"] .topbar{position:relative;padding:10px 20px 0;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-topbar-center{display:none;}
+#examPage[data-theme="uworld"][data-view="modern"] .md-prog{display:flex;align-items:center;gap:10px;position:absolute;left:50%;top:24px;transform:translate(-50%,-50%);color:#fff;font-size:12px;font-weight:600;}
+.md-prog-bar{width:260px;height:7px;border-radius:5px;background:rgba(255,255,255,0.3);overflow:hidden;}
+#md-prog-fill{height:100%;width:0;background:#fff;border-radius:5px;transition:width .3s;}
+#examPage[data-theme="uworld"][data-view="modern"] .md-end{display:inline-flex;margin-left:auto;background:#1e40af;color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:6px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-toolrow{order:9;width:calc(100% + 40px);margin:10px -20px 0;padding:6px 14px;background:#fff;border-bottom:1px solid #e2e8f0;justify-content:flex-start;gap:4px;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-tool-btn{flex-direction:row;gap:6px;color:#334155;font-size:12.5px;font-weight:500;padding:6px 10px;border-radius:6px;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-tool-btn:hover,#examPage[data-theme="uworld"][data-view="modern"] .uw-tool-btn.on{background:#eff6ff;color:#1d4ed8;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-tool-icon{font-size:14px;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-tool-icon-calc{font-size:17px;margin:0;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-flag-header-btn{display:none;}
+#examPage[data-theme="uworld"][data-view="modern"] .exam-sb{width:150px;background:#f1f5f9;border-right:none;padding:12px 0 12px 12px;}
+#examPage[data-theme="uworld"][data-view="modern"] .esb-inner{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(15,23,42,.08);overflow:hidden;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-sb-item{padding:8px 12px;font-size:13px;border-left:none;border-bottom:1px solid #f1f5f9;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-sb-item.is-ok{background:#ecfdf3;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-sb-item.is-bad{background:#fef2f2;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-sb-item.active{background:#dbeafe;color:#1e3a8a;box-shadow:inset 3px 0 0 #2563eb;}
+#examPage[data-theme="uworld"][data-view="modern"] #exam-content{padding:12px 14px;}
+#examPage[data-theme="uworld"][data-view="modern"] .qcard{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.08);padding:18px 22px;}
+#examPage[data-theme="uworld"][data-view="modern"] .toolbar{display:none;}
+#examPage[data-theme="uworld"][data-view="modern"] .md-chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.md-chip{display:flex;align-items:center;gap:9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 14px;}
+.md-ci{width:26px;height:26px;border-radius:7px;background:#dbeafe;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:13px;}
+.md-ci-ok{background:#dcfce7;color:#15803d;}
+.md-ck{font-size:11px;color:#64748b;}
+.md-cv{font-size:15px;font-weight:700;color:#0f172a;}
+#examPage[data-theme="uworld"][data-view="modern"] .md-meta{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #eef2f7;}
+.md-mbox{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;min-width:70px;}
+.md-mwide{min-width:170px;}
+.md-mk{font-size:10.5px;color:#64748b;text-transform:uppercase;letter-spacing:.03em;}
+.md-mv{font-size:16px;font-weight:700;color:#1d4ed8;}
+.md-small{font-size:12px;}
+.md-mbar{height:5px;border-radius:4px;background:#e2e8f0;margin:5px 0 2px;overflow:hidden;}
+.md-mbar span{display:block;height:100%;background:#2563eb;}
+.md-nav{margin-left:auto;display:flex;gap:6px;align-items:center;}
+.md-nav button{border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:7px 12px;font-size:13px;font-weight:600;color:#334155;cursor:pointer;}
+.md-nav button:disabled{opacity:.4;cursor:default;}
+#examPage[data-theme="uworld"][data-view="modern"] .md-meta2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.md-mark{border:1px solid #fcd34d;background:#fffbeb;color:#b45309;border-radius:7px;padding:6px 12px;font-size:12.5px;font-weight:600;cursor:pointer;}
+.md-mark.on{background:#f59e0b;color:#fff;border-color:#f59e0b;}
+.md-cat{background:#eef2ff;color:#4338ca;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;}
+.md-rem{margin-left:auto;font-size:12.5px;color:#64748b;}
+#examPage[data-theme="uworld"][data-view="modern"] .opts{border-color:#e2e8f0;border-radius:10px;}
+#examPage[data-theme="uworld"][data-view="modern"] .opt{border-radius:8px;}
+#examPage[data-theme="uworld"][data-view="modern"] .opt:hover:not(:disabled){background:#f8fafc;}
+#examPage[data-theme="uworld"][data-view="modern"] .sub-btn,#examPage[data-theme="uworld"][data-view="modern"] .next-btn{border-radius:8px;text-transform:none;letter-spacing:0;font-size:14px;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-ecol{border-radius:12px!important;}
+#examPage[data-theme="uworld"][data-view="modern"] .bottom-bar{background:#fff;border-top:1px solid #e2e8f0;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-block-bar{color:#334155;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-block-bar .uw-tool-btn{color:#334155;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-block-tutor{color:#94a3b8;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-block-end{color:#dc2626;}
+
+/* ================= EXAM (NBME-style) ================= */
+#examPage[data-theme="uworld"][data-view="exam"]{--uw-header-bg:#1f4f73;--uw-page-bg:#ffffff;--uw-sidebar-active-bg:#d6e4f0;--uw-sidebar-active-border:#1f4f73;--uw-sidebar-active-text:#12324a;}
+#examPage[data-theme="uworld"][data-view="exam"] .bottom-bar{background:#1d6070;}
+#examPage[data-theme="uworld"][data-view="exam"] .exam-sb{width:92px;background:#f4f6f8;}
+#examPage[data-theme="uworld"][data-view="exam"] .esb-title{display:block!important;font-size:11px;font-weight:700;color:#12324a;padding:8px 8px 6px;border-bottom:1px solid #d5dbe1;line-height:1.2;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-sb-item{font-size:12px;padding:5px 8px;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-sb-item.is-flag span:last-child::after{content:' ⚑';color:#d97706;}
+#examPage[data-theme="uworld"][data-view="exam"] .nb-mark{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:#12324a;margin-bottom:12px;cursor:pointer;user-select:none;}
+#examPage[data-theme="uworld"][data-view="exam"] .nb-mark input{width:16px;height:16px;accent-color:#1f4f73;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-flag-header-btn{display:none;}
+#examPage[data-theme="uworld"][data-view="exam"] .qtext{display:flow-root;}
+@media(min-width:900px){#examPage[data-theme="uworld"][data-view="exam"] .qtext img{float:right;max-width:44%;margin:0 0 14px 22px;border:1px solid #cfd6de;border-radius:3px;padding:4px;background:#fff;}}
+#examPage[data-theme="uworld"][data-view="exam"] .opts{border:1px solid #9fb0bf;border-radius:0;padding:6px 10px;max-width:760px;}
+#examPage[data-theme="uworld"][data-view="exam"] .opt{border-radius:0;border-bottom:1px solid #eef1f4;}
+#examPage[data-theme="uworld"][data-view="exam"] .opt:last-child{border-bottom:none;}
+#examPage[data-theme="uworld"][data-view="exam"] .sub-btn,#examPage[data-theme="uworld"][data-view="exam"] .next-btn{background:#1f4f73;border-radius:2px;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stats{border:none;gap:12px;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat{border:none!important;border-radius:6px;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat .uw-ic-mute{display:flex!important;background:rgba(255,255,255,.7);}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat-res.ok{background:#e3f4e7;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat-res.bad{background:#fbe5e5;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat:nth-child(2){background:#e6eefc;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat:nth-child(2) .uw-stat-big{color:#2f5fc4;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat:nth-child(3){background:#efe8fb;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat:nth-child(3) .uw-stat-big{color:#7446c2;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat:nth-child(4){background:#fcf0dc;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-stat:nth-child(4) .uw-stat-big{color:#b06d0c;}
+#examPage[data-theme="uworld"][data-view="exam"] .uw-exp-h{display:flex;align-items:center;font-size:16px;color:#12324a;border-bottom:2px solid #1f4f73;padding-bottom:6px;}
+
+#examPage[data-theme="uworld"][data-view] .exam-sb.hidden{width:0!important;padding:0!important;border:none!important;overflow:hidden;}
+/* ================= CHOOSER ================= */
+#view-chooser{display:none;position:fixed;inset:0;z-index:6000;background:#0f1520;overflow:auto;color:#e5e9f0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;}
+#view-chooser .vc-inner{max-width:1320px;margin:0 auto;padding:30px 22px 40px;}
+#view-chooser h1{font-size:30px;font-weight:800;color:#fff;margin-bottom:8px;letter-spacing:-.01em;}
+#view-chooser .vc-sub{font-size:16px;color:#8f9bb0;margin-bottom:34px;}
+#view-chooser .vc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;}
+#view-chooser .vc-card{background:#1d2431;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;border:1px solid #273042;}
+#view-chooser .vc-card.vc-last{border-color:#3b82f6;}
+#view-chooser .vc-prev{height:190px;background:#0b1018;overflow:hidden;}
+#view-chooser .vc-prev img{width:100%;height:100%;object-fit:cover;object-position:top left;display:block;}
+#view-chooser .vc-body{padding:24px 30px 26px;display:flex;flex-direction:column;flex:1;}
+#view-chooser h2{font-size:25px;font-weight:600;color:#fff;margin-bottom:12px;}
+#view-chooser .vc-body p{font-size:16px;line-height:1.55;color:#97a3b6;margin-bottom:18px;}
+#view-chooser .vc-tags{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:24px;}
+#view-chooser .vc-tags span{background:#2b3343;color:#e5e9f0;border-radius:20px;padding:6px 13px;font-size:14px;font-weight:500;}
+#view-chooser .vc-use{margin-top:auto;width:100%;background:#05070c;color:#fff;border:1px solid #05070c;border-radius:6px;padding:14px;font-size:16px;font-weight:600;cursor:pointer;transition:background .15s;}
+#view-chooser .vc-use:hover{background:#2563eb;border-color:#2563eb;}
+#view-chooser .vc-lastlbl{text-align:center;font-size:12px;color:#60a5fa;margin-top:8px;}
+#view-chooser .vc-x{position:fixed;top:14px;right:18px;background:none;border:none;color:#cbd5e1;font-size:22px;cursor:pointer;z-index:2;}
+#view-chooser .vc-classic{display:block;margin:26px auto 0;background:none;border:none;color:#7c8aa0;font-size:13.5px;text-decoration:underline;cursor:pointer;}
+@media(max-width:900px){#view-chooser .vc-grid{grid-template-columns:1fr;gap:18px;}#view-chooser h1{font-size:24px;padding-right:30px;}#view-chooser .vc-prev{height:170px;}#view-chooser .vc-body{padding:18px 20px 20px;}#view-chooser h2{font-size:21px;}}
+@media(max-width:700px){
+#examPage[data-theme="uworld"][data-view="modern"] .md-prog{display:none;}
+#examPage[data-theme="uworld"][data-view="modern"] .topbar{padding:8px 10px 0;}
+#examPage[data-theme="uworld"][data-view="modern"] .uw-toolrow{width:calc(100% + 20px);margin:8px -10px 0;}
+#examPage[data-theme="uworld"][data-view="modern"] .exam-sb{width:76px;padding:8px 0 8px 6px;}
+#examPage[data-theme="uworld"][data-view="modern"] #exam-content{padding:8px 6px;}
+#examPage[data-theme="uworld"][data-view="modern"] .qcard{padding:14px 12px;}
+.md-nav{margin-left:0;width:100%;}.md-nav button{flex:1;}
+#examPage[data-theme="uworld"][data-view="modern"] .md-chips{flex-wrap:nowrap;gap:6px;}
+.md-chip{flex:1;min-width:0;padding:6px 8px;gap:0;}
+.md-ci{display:none;}
+.md-cv{font-size:14px;}
+.md-mbox{flex:1;padding:5px 8px;min-width:0;}
+.md-mwide{flex-basis:100%;}
+.md-mv{font-size:14px;}
+.md-rem{margin-left:0;}
+#examPage[data-theme="uworld"][data-view="exam"] .exam-sb{width:76px;}
+}
+
 /* phone layout fixes */
 @media(max-width:760px){
 .auth-wrap{flex-direction:column;min-height:100dvh;}
@@ -2579,13 +2741,6 @@ function renderJUCreateExamHTML(){
           </div>
           ${examTimeLimit>0?`<div style="font-size:12px;color:var(--amber);margin-top:8px;">⚠️ Exam will auto-submit when ${examTimeLimit} minutes are up.</div>`:''}
         </div>
-        <div style="background:var(--gray50);border:1.5px solid var(--gray200);border-radius:10px;padding:12px 16px;margin-bottom:16px;">
-          <div style="font-size:13px;font-weight:700;color:var(--gray700);margin-bottom:10px;">🎨 Exam Theme</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" data-theme-btn="default" onclick="setExamTheme('default')" class="btn btn-sm${examTheme==='default'?' btn-primary':' btn-secondary'}">Default Theme</button>
-            <button type="button" data-theme-btn="uworld" onclick="setExamTheme('uworld')" class="btn btn-sm${examTheme==='uworld'?' btn-primary':' btn-secondary'}">UWorld Theme</button>
-          </div>
-        </div>
         <button class="btn btn-primary btn-lg" id="gen-btn" onclick="generateSession()" disabled>Generate Session →</button>
       </div>
     </div>
@@ -2849,13 +3004,6 @@ function renderCreateExamHTML(){
             ${[0,30,60,90,120,180].map(m=>`<button type="button" onclick="setExamTimeLimit(${m})" class="btn btn-sm${examTimeLimit===m?' btn-primary':' btn-secondary'}" style="min-width:52px;">${m===0?'None':m+'min'}</button>`).join('')}
           </div>
           ${examTimeLimit>0?`<div style="font-size:12px;color:var(--amber);margin-top:8px;">⚠️ Exam will auto-submit when ${examTimeLimit} minutes are up.</div>`:''}
-        </div>
-        <div style="background:var(--gray50);border:1.5px solid var(--gray200);border-radius:10px;padding:12px 16px;margin-bottom:16px;">
-          <div style="font-size:13px;font-weight:700;color:var(--gray700);margin-bottom:10px;">🎨 Exam Theme</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" data-theme-btn="default" onclick="setExamTheme('default')" class="btn btn-sm${examTheme==='default'?' btn-primary':' btn-secondary'}">Default Theme</button>
-            <button type="button" data-theme-btn="uworld" onclick="setExamTheme('uworld')" class="btn btn-sm${examTheme==='uworld'?' btn-primary':' btn-secondary'}">UWorld Theme</button>
-          </div>
         </div>
         <button class="btn btn-primary btn-lg" id="gen-btn" onclick="generateSession()" disabled>Generate Session  </button>
       </div>
@@ -3145,7 +3293,8 @@ async function generateSession(){
   const title=randomMode?'Random Session':
     `${[...selSubjects].map(sid=>allSubjects.find(s=>s.id===sid)?.name||'').join(', ')} · ${qFilter==='all'?'All Qs':qFilter==='new'?'New Qs':qFilter==='flagged'?'Flagged Qs':'Wrong Qs'}`;
   var savedLimit=examTimeLimit;examTimeLimit=0;
-  await launchSession(finalPool,title);
+  const _started=await launchSession(finalPool,title);
+  if(_started===false){examTimeLimit=savedLimit;return;}
   if(savedLimit)ES.examLimit=savedLimit*60;
 }
 
@@ -3669,6 +3818,7 @@ const efmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart
 
 // -- EXAM THEMES --
 let examTheme=localStorage.getItem('examTheme')||'default';
+let examView=localStorage.getItem('examView')||'standard'; // standard | modern | exam (UWorld-family views)
 function setExamTheme(theme){
   examTheme=theme;
   try{localStorage.setItem('examTheme',theme);}catch(e){}
@@ -3677,6 +3827,8 @@ function setExamTheme(theme){
 function applyExamTheme(){
   const ep=document.getElementById('examPage');
   if(ep) ep.setAttribute('data-theme',examTheme);
+  if(ep) ep.setAttribute('data-view',examView);
+  const est=document.querySelector('#exam-sb .esb-title');if(est)est.textContent=examView==='exam'?'Question Status':'Questions';
   document.querySelectorAll('[data-theme-btn]').forEach(b=>{
     const on=b.getAttribute('data-theme-btn')===examTheme;
     b.classList.toggle('btn-primary',on);
@@ -3686,9 +3838,10 @@ function applyExamTheme(){
   // theme's collapsible-overlay "☰ List" button) — this only runs once, at page entry,
   // since mid-exam theme switching no longer exists.
   if(examTheme==='uworld'){
-    eSBOpen=true;
+    // open by default on wide screens; on phones it starts closed (☰ opens it)
+    eSBOpen=window.innerWidth>700;
     const sb=document.getElementById('exam-sb');
-    if(sb)sb.classList.remove('hidden');
+    if(sb)sb.classList.toggle('hidden',!eSBOpen);
   }
   // Sidebar layout and choice-row markup (check/X icons, % tags) differ between
   // themes, so if an exam is already on screen, re-render it live on switch.
@@ -3743,7 +3896,42 @@ function scopeAtts(q){
   if(appTrack==='ju'&&juYear&&juRotation&&juRotation!=='all') q=q.eq('rotation',juRotation);
   return q;
 }
+const VIEW_CARDS=[
+ {id:'standard',name:'Standard View',img:'/img/view-standard.jpg',desc:'The classic question-bank screen: question on the left, explanation opening beside it, familiar layout.',tags:['Classic Layout','Side Explanation','Clean']},
+ {id:'modern',name:'Modern View',img:'/img/view-modern.jpg',desc:'A fresh card-based layout with a progress bar, live stats and extra tools in panels.',tags:['Live Stats','Side Panels','Progress Bar']},
+ {id:'exam',name:'Exam View',img:'/img/view-exam.jpg',desc:'Feels like the real exam day: NBME-style bars, a question status list, Mark Question and an exhibit panel for images.',tags:['NBME Look','Exam Day Practice','Exhibit Panel']}
+];
+function chooseTestView(){
+  return new Promise(resolve=>{
+    let ov=document.getElementById('view-chooser');
+    if(!ov){ov=document.createElement('div');ov.id='view-chooser';document.body.appendChild(ov);}
+    const cur=examTheme==='uworld'?examView:'';
+    ov.innerHTML=`<button class="vc-x" data-v="" aria-label="Close">✕</button>
+      <div class="vc-inner">
+        <h1>Choose Your Test Experience</h1>
+        <p class="vc-sub">Pick how you'd like your test to look and feel. Your test is created once you choose.</p>
+        <div class="vc-grid">${VIEW_CARDS.map(c=>`<div class="vc-card${c.id===cur?' vc-last':''}">
+          <div class="vc-prev"><img src="${c.img}" alt="${c.name} preview" loading="lazy"></div>
+          <div class="vc-body"><h2>${c.name}</h2><p>${c.desc}</p>
+            <div class="vc-tags">${c.tags.map(t=>`<span>${t}</span>`).join('')}</div>
+            <button class="vc-use" data-v="${c.id}">Use ${c.name}</button>
+            ${c.id===cur?'<div class="vc-lastlbl">Last used</div>':''}</div></div>`).join('')}</div>
+        <button class="vc-classic" data-v="classic">Use the classic MedExam view instead</button>
+      </div>`;
+    ov.style.display='block';document.body.style.overflow='hidden';
+    ov.onclick=e=>{
+      const b=e.target.closest('[data-v]');if(!b)return;
+      const v=b.getAttribute('data-v');
+      ov.style.display='none';document.body.style.overflow='';
+      if(!v){resolve(null);return;}
+      if(v==='classic'){setExamTheme('default');}
+      else{examView=v;try{localStorage.setItem('examView',v);}catch(_){}setExamTheme('uworld');}
+      resolve(v);
+    };
+  });
+}
 async function launchSession(questions,title,existingAtt=null){
+  if(!existingAtt||existingAtt.status==='done'){const _v=await chooseTestView();if(!_v)return false;}
   clearInterval(eTick);clearInterval(qTick);
   eCheckMode=false;eHLMode=false;eHLC=HLCOLS[0];eSBOpen=false;
   const qIds=questions.map(q=>q.id);
@@ -3840,7 +4028,8 @@ function eBuildSB(){
       else if(r===false)icon='<span class="uw-sb-icon" style="color:var(--uw-incorrect);">✕</span>';
       else if(flagged)icon='<span class="uw-sb-icon"><span class="uw-sb-flag"><i></i><b></b></span></span>';
       else icon='<span class="uw-sb-icon"><span class="uw-sb-dot"></span></span>';
-      html+=`<div class="uw-sb-item${ac}" onclick="eNav(${i})">${icon}<span>${i+1}</span></div>`;
+      const stc=hid?' is-ans':r===true?' is-ok':r===false?' is-bad':'';
+      html+=`<div class="uw-sb-item${ac}${stc}${flagged?' is-flag':''}" onclick="eNav(${i})">${icon}<span>${i+1}</span></div>`;
     }else{
       const st=hid?'<span style="color:#2563eb;font-size:13px;" title="Answered">●</span>':r===null?'<span style="color:var(--gray300);font-size:14px;">○</span>':r?'<span style="color:#16a34a;font-size:13px;">✓</span>':'<span style="color:#dc2626;font-size:13px;">✕</span>';
       const flagIcon=flagged?'<span style="font-size:10px;margin-left:2px;">🚩</span>':'';
@@ -4252,6 +4441,35 @@ async function eRenderQ(){
   }
   const qTV=sub?efmt(ES.qTimes[cur]):efmt(qSec);
   const catLabel=q.category||'General'; // never fall back to the raw category_id UUID
+  // Modern view: stat chips + question info row (hidden by CSS in the other views)
+  let uwViewTop='';
+  if(uw){
+    const answered=ES.results.filter(r=>r!==null).length;
+    const tAns=ES.qTimes.filter((t,k)=>ES.results[k]!==null);
+    const avg=tAns.length?Math.round(tAns.reduce((a,b)=>a+(b||0),0)/tAns.length):0;
+    const rate=answered&&!ES.timed?Math.round(ES.score/answered*100)+'%':'—';
+    const remaining=Q.length-answered;
+    const pv=isAns?pctOf(q.correct_answer):null;
+    uwViewTop=`<div class="md-chips">
+        <div class="md-chip"><span class="md-ci">◷</span><div><div class="md-ck">Time Spent</div><div class="md-cv">${qTV}</div></div></div>
+        <div class="md-chip"><span class="md-ci">⌛</span><div><div class="md-ck">Avg Time</div><div class="md-cv">${efmt(avg)}</div></div></div>
+        <div class="md-chip"><span class="md-ci md-ci-ok">✓</span><div><div class="md-ck">Correct Rate</div><div class="md-cv">${rate}</div></div></div>
+      </div>
+      <div class="md-meta">
+        <div class="md-mbox"><div class="md-mk">Question</div><div class="md-mv">${cur+1}</div></div>
+        <div class="md-mbox"><div class="md-mk">ID</div><div class="md-mv">${qid}</div></div>
+        <div class="md-mbox md-mwide"><div class="md-mk">% answered correctly</div><div class="md-mbar"><span style="width:${pv||0}%"></span></div><div class="md-mv md-small">${pv!==null?pv+'%':'—'}</div></div>
+        <div class="md-nav"><button onclick="eNav(ES.cur-1)" ${cur===0?'disabled':''}>‹ Previous</button><button onclick="eNav(ES.cur+1)" ${cur===Q.length-1?'disabled':''}>Next ›</button></div>
+      </div>
+      <div class="md-meta2">
+        <button class="md-mark${ES.flagged&&ES.flagged[cur]===true?' on':''}" onclick="flagQ(${cur}).then(eRenderQ)">⚑ ${ES.flagged&&ES.flagged[cur]===true?'Marked':'Mark for Review'}</button>
+        <span class="md-cat">${catLabel}</span>
+        <span class="md-rem">${remaining} question${remaining!==1?'s':''} remaining</span>
+      </div>`;
+    const pf=document.getElementById('md-prog-fill'),pp=document.getElementById('md-prog-pct');
+    const pct=Math.round(answered/Q.length*100);
+    if(pf)pf.style.width=pct+'%';if(pp)pp.textContent=pct+'%';
+  }
   document.getElementById('exam-content').innerHTML=`
     <div class="toolbar">
       <span class="sec-badge ${eSecBadge(q)}">${catLabel}</span>
@@ -4262,7 +4480,10 @@ async function eRenderQ(){
       </div>
     </div>
     <div class="hl-hint${eHLMode?' on':''}" id="ehlhint">Select text to highlight   Click to remove</div>
-    <div class="qcard">
+    <div class="qcard${uw&&isAns?' has-exp':''}">
+      ${uw?uwViewTop:''}
+      <div class="uw-qcol">
+      ${uw?`<label class="nb-mark"><input type="checkbox" ${ES.flagged&&ES.flagged[cur]===true?'checked':''} onchange="flagQ(${cur})"> Mark Question</label>`:''}
       <div class="qnum">Q${cur+1} of ${Q.length}</div>
       <div class="q-t-chip">
         <span id="qtinline">${qTV}</span>
@@ -4278,7 +4499,8 @@ async function eRenderQ(){
           ${isAns?`<button class="flag-btn" onclick="reportQ(${cur})" title="Report an issue with this question" style="font-size:11px;">⚑ Report</button>`:''}
         </div>
       </div>
-      ${expHtml}
+      </div>
+      <div class="uw-ecol">${expHtml}</div>
     </div>`;
   document.querySelectorAll('mark').forEach(m=>{
     const c=eHLMode?(m.dataset.c||HLCOLS[0]):'transparent';
