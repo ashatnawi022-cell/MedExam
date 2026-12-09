@@ -2379,13 +2379,16 @@ let juOpenSubRots=new Set(); // open accordion IDs
 let allDisciplines=[]; // subjects (from disciplines table)
 let selSubjects=new Set();    // selected system ids
 let selDisciplines=new Set(); // selected discipline ids (empty = all)
-let selCategories={};         // systemId -> Set of category ids
+let selCategories={};
+let optInCats=new Set();  // optional (Additional/Extra) topics the user ticked themselves         // systemId -> Set of category ids
 let subjectCategories={};     // systemId -> [{id,name}]
 // Topics named "Extra…" are optional side topics: shown apart, never ticked by default, left out of random mode.
 function isExtraCat(c){return /^extra[\s(]/i.test((c&&c.name)||'');}
 // Topics named "Additional: <lecture>" hold practice questions written from the slides (not past papers): optional, shown in their own box.
 function isAddCat(c){return /^additional[\s:(]/i.test((c&&c.name)||'');}
 function isOptCat(c){return isExtraCat(c)||isAddCat(c);}
+// An optional topic counts as selected only if the user ticked it themselves.
+function optOk(cid,_ex){return !(_ex||extraCatIds()).has(cid)||optInCats.has(cid);}
 function addCatLabel(c){return (c.name||'').replace(/^additional\s*[:(\-–—]\s*/i,'').replace(/\)\s*$/,'');}
 function defaultCatSet(sid){return new Set((subjectCategories[sid]||[]).filter(c=>!isOptCat(c)).map(c=>c.id));}
 function extraCatIds(){const o=new Set();Object.values(subjectCategories).forEach(a=>a.forEach(c=>{if(isOptCat(c))o.add(c.id);}));return o;}
@@ -2397,8 +2400,8 @@ function addMatchingAdditional(sid,on){
   const sel=selCategories[sid];
   const chosen=new Set(all.filter(c=>!isOptCat(c)&&sel.has(c.id)).map(c=>c.name.toLowerCase()));
   all.filter(isAddCat).forEach(c=>{
-    if(on){if(chosen.has(addCatLabel(c).toLowerCase()))sel.add(c.id);}
-    else sel.delete(c.id);
+    if(on){if(chosen.has(addCatLabel(c).toLowerCase())){sel.add(c.id);optInCats.add(c.id);}}
+    else{sel.delete(c.id);optInCats.delete(c.id);}
   });
   if(appTrack==='ju')showCreateExam();else renderCatAccordion();
   refreshCounts();
@@ -2576,7 +2579,7 @@ function showTrackSelector(){
 }
 
 async function selectTrack(track){
-  appTrack=track;selSubjects=new Set();selCategories={};
+  appTrack=track;selSubjects=new Set();selCategories={};optInCats=new Set();
   if(track==='usmle') await renderDashboard();
   else showJUYearSelect();
 }
@@ -2611,7 +2614,7 @@ function showJUYearSelect(){
 }
 
 async function selectJUYear(year){
-  juYear=year;juRotation=null;selSubjects=new Set();selCategories={};
+  juYear=year;juRotation=null;selSubjects=new Set();selCategories={};optInCats=new Set();
   showJURotationSelect();
 }
 
@@ -2661,7 +2664,7 @@ function showJURotationSelect(){
 }
 
 async function selectJURotation(rotation){
-  juRotation=rotation;selSubjects=new Set();selCategories={};
+  juRotation=rotation;selSubjects=new Set();selCategories={};optInCats=new Set();
   await renderDashboard();
 }
 
@@ -2727,8 +2730,8 @@ function renderJUCreateExamHTML(){
                   const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
                   return `<span class="lecture-chip${lecOn?' on':''}" onclick="juToggleLecture('${s.id}','${cat.id}')">${cat.name} <span class="lecture-chip-badge" data-cat-badge="${cat.id}">${badge}</span></span>`;
                 }).join('')}
-                ${addBoxHtml(s.id,addCats,c=>!!(selCategories[s.id]&&selCategories[s.id].has(c.id)),cat=>{
-                  const lecOn=!!(selCategories[s.id]&&selCategories[s.id].has(cat.id));
+                ${addBoxHtml(s.id,addCats,c=>!!(selCategories[s.id]&&selCategories[s.id].has(c.id))&&optInCats.has(c.id),cat=>{
+                  const lecOn=!!(selCategories[s.id]&&selCategories[s.id].has(cat.id))&&optInCats.has(cat.id);
                   const cnt=categoryCounts[cat.id];
                   const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
                   return `<span class="lecture-chip${lecOn?' on':''}" onclick="juToggleLecture('${s.id}','${cat.id}')">➕ ${addCatLabel(cat)} <span class="lecture-chip-badge" data-cat-badge="${cat.id}">${badge}</span></span>`;
@@ -2737,7 +2740,7 @@ function renderJUCreateExamHTML(){
                   <div style="font-size:11px;color:#92400e;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">⚠️ Optional extra — old material</div>
                   <div style="font-size:12px;color:#92400e;margin-bottom:7px;">Not part of this year's lectures. Tick it only if you want to practise these too.</div>
                   ${extraCats.map(cat=>{
-                    const lecOn=!!(selCategories[s.id]&&selCategories[s.id].has(cat.id));
+                    const lecOn=!!(selCategories[s.id]&&selCategories[s.id].has(cat.id))&&optInCats.has(cat.id);
                     const cnt=categoryCounts[cat.id];
                     const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
                     return `<span class="lecture-chip${lecOn?' on':''}" onclick="juToggleLecture('${s.id}','${cat.id}')">${cat.name} <span class="lecture-chip-badge" data-cat-badge="${cat.id}">${badge}</span></span>`;
@@ -2808,7 +2811,7 @@ function juToggleAccordion(id){
 function juToggleLecture(subId,catId){
   if(!selSubjects.has(subId)){selSubjects.add(subId);selCategories[subId]=defaultCatSet(subId);}
   if(!selCategories[subId])selCategories[subId]=defaultCatSet(subId);
-  if(selCategories[subId].has(catId))selCategories[subId].delete(catId);else selCategories[subId].add(catId);
+  if(selCategories[subId].has(catId)&&optOk(catId)){selCategories[subId].delete(catId);optInCats.delete(catId);}else{selCategories[subId].add(catId);optInCats.add(catId);}
   showCreateExam();refreshCounts();
 }
 
@@ -3136,11 +3139,11 @@ function renderCatAccordion(){
             return `<div class="cat-chip ${on?'on':'off'}" onclick="toggleCat('${sid}','${c.id}')">${on?'✓':''} ${c.name} <span class="cat-chip-badge" data-cat-badge="${c.id}">${badge}</span></div>`;
           }).join('')}
         </div>
-        ${addBoxHtml(sid,addCats,c=>!!selCategories[sid]?.has(c.id),c=>{const on=selCategories[sid]?.has(c.id);const cnt=categoryCounts[c.id];const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
+        ${addBoxHtml(sid,addCats,c=>!!selCategories[sid]?.has(c.id)&&optInCats.has(c.id),c=>{const on=selCategories[sid]?.has(c.id)&&optInCats.has(c.id);const cnt=categoryCounts[c.id];const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
           return `<div class="cat-chip ${on?'on':'off'}" style="display:inline-flex;margin:3px 3px 3px 0;" onclick="toggleCat('${sid}','${c.id}')">${on?'✓':'➕'} ${addCatLabel(c)} <span class="cat-chip-badge" data-cat-badge="${c.id}">${badge}</span></div>`;})}
         ${extraCats.length?`<div style="margin-top:10px;padding:10px 12px;border:1px dashed #fcd34d;background:#fffbeb;border-radius:10px;">
           <div style="font-size:11px;color:#92400e;font-weight:700;text-transform:uppercase;margin-bottom:6px;">⚠️ Optional extra — old material</div>
-          <div class="cat-chips">${extraCats.map(c=>{const on=selCategories[sid]?.has(c.id);const cnt=categoryCounts[c.id];const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
+          <div class="cat-chips">${extraCats.map(c=>{const on=selCategories[sid]?.has(c.id)&&optInCats.has(c.id);const cnt=categoryCounts[c.id];const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
             return `<div class="cat-chip ${on?'on':'off'}" onclick="toggleCat('${sid}','${c.id}')">${on?'✓':''} ${c.name} <span class="cat-chip-badge" data-cat-badge="${c.id}">${badge}</span></div>`;}).join('')}</div>
         </div>`:''}
       </div>
@@ -3157,8 +3160,8 @@ function toggleCatAccordion(bodyId,header){
 
 function toggleCat(sid,cid){
   if(!selCategories[sid])selCategories[sid]=new Set();
-  if(selCategories[sid].has(cid))selCategories[sid].delete(cid);
-  else selCategories[sid].add(cid);
+  if(selCategories[sid].has(cid)&&optOk(cid)){selCategories[sid].delete(cid);optInCats.delete(cid);}
+  else{selCategories[sid].add(cid);optInCats.add(cid);}
   renderCatAccordion();
   refreshCounts();
 }
@@ -3209,7 +3212,8 @@ async function refreshCounts(){
       const _ex=extraCatIds();pool=fullScopePool.filter(q=>!_ex.has(q.category_id));
     } else {
       const catIds=[];
-      selSubjects.forEach(sid=>{(selCategories[sid]||new Set()).forEach(cid=>{if(scopeCatIds.includes(cid))catIds.push(cid);});});
+      const _ex2=extraCatIds();
+      selSubjects.forEach(sid=>{(selCategories[sid]||new Set()).forEach(cid=>{if(scopeCatIds.includes(cid)&&optOk(cid,_ex2))catIds.push(cid);});});
       const catIdSet=new Set(catIds);
       pool=fullScopePool.filter(q=>catIdSet.has(q.category_id));
     }
@@ -3302,7 +3306,7 @@ async function generateSession(){
     pool=qs||[];
   } else {
     const catIds=[];
-    selSubjects.forEach(sid=>{(selCategories[sid]||new Set()).forEach(cid=>{if(genScopeCatIds.includes(cid)||genScopeCatIds.length===0)catIds.push(cid);});});
+    selSubjects.forEach(sid=>{(selCategories[sid]||new Set()).forEach(cid=>{if((genScopeCatIds.includes(cid)||genScopeCatIds.length===0)&&optOk(cid,_genExtra))catIds.push(cid);});});
     const{data:catQs}=catIds.length
       ?await fetchAllRows(()=>sb.from('questions').select(POOL_COLS).in('category_id',catIds))
       :{data:[]};
@@ -3926,7 +3930,7 @@ function uwUpdateBlockTime(){const el=document.getElementById('uw-block-t');if(e
 
 function resetSection(){
   appTrack=null; juYear=null; juRotation=null;
-  selSubjects=new Set(); selCategories={}; allSubjects=[];
+  selSubjects=new Set(); selCategories={}; optInCats=new Set(); allSubjects=[];
   showTrackSelector();
 }
 function scopeAtts(q){
