@@ -7423,6 +7423,20 @@ document.addEventListener('click',function(ev){
   ev.preventDefault();ev.stopPropagation();
   openLightbox(t.currentSrc||t.src,t.alt);
 });
+
+// Slide links: reuse one tab per lecture PDF and jump to the page, instead of opening a new tab each time.
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;
+  if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  var u;try{u=new URL(a.href,location.href);}catch(_){return;}
+  if(!/\.pdf$/i.test(u.pathname))return;
+  e.preventDefault();
+  var stem=u.pathname.split('/').pop().replace(/\.pdf$/i,'');
+  var m=(u.hash.match(/page=(\d+)/)||[])[1];
+  if(m)u.searchParams.set('p',m); // different URL per page so an already-open tab really moves to that slide
+  var w=window.open(u.href,'slides_'+stem.replace(/[^\w-]/g,'_'));
+  if(w){try{w.focus();}catch(_){}}else{location.href=u.href;}
+},true);
 </script>
 </body>
 </html>
