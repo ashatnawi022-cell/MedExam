@@ -2383,8 +2383,38 @@ let selCategories={};         // systemId -> Set of category ids
 let subjectCategories={};     // systemId -> [{id,name}]
 // Topics named "Extra…" are optional side topics: shown apart, never ticked by default, left out of random mode.
 function isExtraCat(c){return /^extra[\s(]/i.test((c&&c.name)||'');}
-function defaultCatSet(sid){return new Set((subjectCategories[sid]||[]).filter(c=>!isExtraCat(c)).map(c=>c.id));}
-function extraCatIds(){const o=new Set();Object.values(subjectCategories).forEach(a=>a.forEach(c=>{if(isExtraCat(c))o.add(c.id);}));return o;}
+// Topics named "Additional: <lecture>" hold practice questions written from the slides (not past papers): optional, shown in their own box.
+function isAddCat(c){return /^additional[\s:(]/i.test((c&&c.name)||'');}
+function isOptCat(c){return isExtraCat(c)||isAddCat(c);}
+function addCatLabel(c){return (c.name||'').replace(/^additional\s*[:(\-–—]\s*/i,'').replace(/\)\s*$/,'');}
+function defaultCatSet(sid){return new Set((subjectCategories[sid]||[]).filter(c=>!isOptCat(c)).map(c=>c.id));}
+function extraCatIds(){const o=new Set();Object.values(subjectCategories).forEach(a=>a.forEach(c=>{if(isOptCat(c))o.add(c.id);}));return o;}
+// Tick (or untick) the Additional topic of every lecture currently selected in subject sid.
+function addMatchingAdditional(sid,on){
+  const all=subjectCategories[sid]||[];
+  if(!selSubjects.has(sid)){selSubjects.add(sid);}
+  if(!selCategories[sid])selCategories[sid]=defaultCatSet(sid);
+  const sel=selCategories[sid];
+  const chosen=new Set(all.filter(c=>!isOptCat(c)&&sel.has(c.id)).map(c=>c.name.toLowerCase()));
+  all.filter(isAddCat).forEach(c=>{
+    if(on){if(chosen.has(addCatLabel(c).toLowerCase()))sel.add(c.id);}
+    else sel.delete(c.id);
+  });
+  if(appTrack==='ju')showCreateExam();else renderCatAccordion();
+  refreshCounts();
+}
+function addBoxHtml(sid,addCats,isOn,chipFn){
+  if(!addCats.length)return '';
+  const anyOn=addCats.some(c=>isOn(c));
+  return `<div style="margin-top:12px;padding:10px 12px;border:1px dashed #93c5fd;background:#eff6ff;border-radius:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+      <div style="font-size:11px;color:#1e40af;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;">➕ Additional questions — from the slides</div>
+      <span style="font-size:12px;color:var(--blue);cursor:pointer;font-weight:600;" onclick="event.stopPropagation();addMatchingAdditional('${sid}',${anyOn?'false':'true'})">${anyOn?'Remove all additional':'Add for my selected lectures'}</span>
+    </div>
+    <div style="font-size:12px;color:#1e40af;margin-bottom:7px;">Not from past papers: written to cover slides the past papers never ask about. Tick a lecture to add its extra questions to the exam.</div>
+    ${addCats.map(chipFn).join('')}
+  </div>`;
+}
 let categoryCounts={};        // categoryId -> {all,new,wrong,flagged} — for topic badges
 let qFilter='all';
 let qCounts={all:0,new:0,wrong:0};
@@ -2678,14 +2708,15 @@ function renderJUCreateExamHTML(){
           subRots.map(s=>{
             const isOn=selSubjects.has(s.id);
             const allCatsS=subjectCategories[s.id]||[];
-            const cats=allCatsS.filter(c=>!isExtraCat(c));
+            const cats=allCatsS.filter(c=>!isOptCat(c));
             const extraCats=allCatsS.filter(isExtraCat);
+            const addCats=allCatsS.filter(isAddCat).sort((a,b)=>addCatLabel(a).localeCompare(addCatLabel(b)));
             const isOpen=juOpenSubRots.has(s.id);
             return `<div class="subrot-item${isOn?' on':''}" id="subrot-${s.id}">
               <div class="subrot-header" ${allCatsS.length>0?`onclick="juToggleAccordion('${s.id}')"`:'style="cursor:default;"'}>
                 <div class="subrot-check${isOn?' on':''}" onclick="event.stopPropagation();juToggleSubRot('${s.id}')">${isOn?'✓':''}</div>
                 <span class="subrot-name">${s.name}</span>
-                <span class="subrot-count">${cats.length} lecture${cats.length!==1?'s':''}${extraCats.length?' + extra':''}</span>
+                <span class="subrot-count">${cats.length} lecture${cats.length!==1?'s':''}${addCats.length?' + additional':''}${extraCats.length?' + extra':''}</span>
                 ${allCatsS.length>0?`<span class="subrot-arrow${isOpen?' open':''}">▶</span>`:''}
               </div>
               ${allCatsS.length>0&&isOpen?`<div class="subrot-lectures open" id="subrot-lec-${s.id}">
@@ -2696,6 +2727,12 @@ function renderJUCreateExamHTML(){
                   const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
                   return `<span class="lecture-chip${lecOn?' on':''}" onclick="juToggleLecture('${s.id}','${cat.id}')">${cat.name} <span class="lecture-chip-badge" data-cat-badge="${cat.id}">${badge}</span></span>`;
                 }).join('')}
+                ${addBoxHtml(s.id,addCats,c=>!!(selCategories[s.id]&&selCategories[s.id].has(c.id)),cat=>{
+                  const lecOn=!!(selCategories[s.id]&&selCategories[s.id].has(cat.id));
+                  const cnt=categoryCounts[cat.id];
+                  const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
+                  return `<span class="lecture-chip${lecOn?' on':''}" onclick="juToggleLecture('${s.id}','${cat.id}')">➕ ${addCatLabel(cat)} <span class="lecture-chip-badge" data-cat-badge="${cat.id}">${badge}</span></span>`;
+                })}
                 ${extraCats.length?`<div style="margin-top:12px;padding:10px 12px;border:1px dashed #fcd34d;background:#fffbeb;border-radius:10px;">
                   <div style="font-size:11px;color:#92400e;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">⚠️ Optional extra — old material</div>
                   <div style="font-size:12px;color:#92400e;margin-bottom:7px;">Not part of this year's lectures. Tick it only if you want to practise these too.</div>
@@ -3077,8 +3114,9 @@ function renderCatAccordion(){
     const subj=allSubjects.find(s=>s.id===sid);
     const allCatsS=subjectCategories[sid]||[];
     if(!allCatsS.length)return '';
-    const cats=allCatsS.filter(c=>!isExtraCat(c));
+    const cats=allCatsS.filter(c=>!isOptCat(c));
     const extraCats=allCatsS.filter(isExtraCat);
+    const addCats=allCatsS.filter(isAddCat).sort((a,b)=>addCatLabel(a).localeCompare(addCatLabel(b)));
     const allOn=cats.every(c=>selCategories[sid]?.has(c.id));
     return `<div class="subj-cat-block">
       <div class="subj-cat-header" onclick="toggleCatAccordion('cacc-${sid}',this)">
@@ -3098,6 +3136,8 @@ function renderCatAccordion(){
             return `<div class="cat-chip ${on?'on':'off'}" onclick="toggleCat('${sid}','${c.id}')">${on?'✓':''} ${c.name} <span class="cat-chip-badge" data-cat-badge="${c.id}">${badge}</span></div>`;
           }).join('')}
         </div>
+        ${addBoxHtml(sid,addCats,c=>!!selCategories[sid]?.has(c.id),c=>{const on=selCategories[sid]?.has(c.id);const cnt=categoryCounts[c.id];const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
+          return `<div class="cat-chip ${on?'on':'off'}" style="display:inline-flex;margin:3px 3px 3px 0;" onclick="toggleCat('${sid}','${c.id}')">${on?'✓':'➕'} ${addCatLabel(c)} <span class="cat-chip-badge" data-cat-badge="${c.id}">${badge}</span></div>`;})}
         ${extraCats.length?`<div style="margin-top:10px;padding:10px 12px;border:1px dashed #fcd34d;background:#fffbeb;border-radius:10px;">
           <div style="font-size:11px;color:#92400e;font-weight:700;text-transform:uppercase;margin-bottom:6px;">⚠️ Optional extra — old material</div>
           <div class="cat-chips">${extraCats.map(c=>{const on=selCategories[sid]?.has(c.id);const cnt=categoryCounts[c.id];const badge=cnt?`(${qFilter==='new'?cnt.new:qFilter==='wrong'?cnt.wrong:qFilter==='flagged'?cnt.flagged:cnt.all})`:'';
