@@ -2430,7 +2430,12 @@ async function goHome(){
   initSupportFab();
 }
 
-async function loadHome(){
+let _homeCache=null; // {key,t,subjects,discs,cats}
+async function loadHome(force){
+  const _key=[appTrack,juYear,juRotation].join('|');
+  if(!force&&_homeCache&&_homeCache.key===_key&&Date.now()-_homeCache.t<10*60*1000){
+    applyHomeData(_homeCache.subjects,_homeCache.discs,_homeCache.cats);return;
+  }
   // Build subjects query filtered by current track/year/rotation
   let subjQ=sb.from('subjects').select('*').order('name');
   if(appTrack==='usmle') subjQ=subjQ.eq('track','usmle');
@@ -2443,6 +2448,10 @@ async function loadHome(){
     sb.from('disciplines').select('*').order('name'),
     sb.from('categories').select('*').order('name')
   ]);
+  if(subjects&&cats)_homeCache={key:_key,t:Date.now(),subjects,discs,cats};
+  applyHomeData(subjects,discs,cats);
+}
+function applyHomeData(subjects,discs,cats){
   allSubjects=subjects||[];
   allDisciplines=discs||[];
   subjectCategories={};
@@ -2464,10 +2473,10 @@ async function renderDashboard(){
   const body=document.getElementById('homeBody');
   body.innerHTML='<div class="spinner-wrap"><div class="spinner"></div></div>';
   // attempts don't depend on the subject list, so fetch them alongside it
-  const _attsP=scopeAtts(sb.from('attempts').select('status,answers,score').eq('user_id',CU.id));
+  const _attsP=scopeAtts(sb.from('attempts').select('status,answers,score').eq('user_id',CU.id)).then(r=>r); // .then() starts the request now (builders are lazy)
   await loadHome();
   const _sids=allSubjects.map(s=>s.id);
-  const _ppP=_sids.length?sb.from('past_paper_items').select('id',{count:'exact',head:true}).in('subject_id',_sids):Promise.resolve({count:0});
+  const _ppP=_sids.length?sb.from('past_paper_items').select('id',{count:'exact',head:true}).in('subject_id',_sids).then(r=>r):Promise.resolve({count:0});
   const{data:atts}=await _attsP;
   const total=(atts||[]).length;
   const done=(atts||[]).filter(a=>a.status==='done').length;
@@ -3299,6 +3308,7 @@ async function generateSession(){
   // Fetch lightweight rows only (id/category_id/discipline_id), fully paginated so a subject
   // with more than 1000 questions doesn't get silently truncated by PostgREST's default page cap.
   const POOL_COLS='id,category_id,discipline_id,case_key,case_part';
+  const _attsGenP=qFilter!=='all'&&qFilter!=='flagged'?scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id)).then(r=>r):null;
   if(randomMode){
     const{data:qs}=genScopeCatIds.length
       ?await fetchAllRows(()=>sb.from('questions').select(POOL_COLS).in('category_id',genScopeCatIds.filter(id=>!_genExtra.has(id))))
@@ -3316,7 +3326,7 @@ async function generateSession(){
     pool=pool.filter(q=>!q.discipline_id||selDisciplines.has(q.discipline_id));
   }
   if(qFilter!=='all'){
-    const{data:atts}=await scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id));
+    const{data:atts}=_attsGenP?await _attsGenP:{data:[]};
     const answeredMap={};
     (atts||[]).forEach(att=>{
       const qIds=att.question_ids||[];const ans=att.answers||[];
@@ -3834,7 +3844,7 @@ async function launchSessionReview(questions,att){
   var storedFlags=loadFlaggedIds();
   ES.questions.forEach(function(q,i){if(storedFlags[q.id])ES.flagged[i]=true;});
   eSec=ES.examSec;qSec=0;
-  await prefetchStats(questions.map(q=>q.id));
+  prefetchStats(questions.map(q=>q.id)); // background: per-question fallback covers misses
   document.getElementById('tb-title').textContent=(att.filter_type||'Session')+' — Review';
   document.getElementById('exam-t').textContent=efmt(eSec);
   document.getElementById('q-t').textContent='--:--';
@@ -3985,6 +3995,7 @@ async function launchSession(questions,title,existingAtt=null){
   const isTimed=(att&&att.status!=='done')?TIMED_RE.test(att.filter_type||''):(timedMode||TIMED_RE.test(title||''));
   title=(title||'').replace(TIMED_RE,'');
   if(!att||att.status==='done'){
+    prefetchStats(qIds); // runs alongside the insert instead of after it
     const{data:newAtt}=await sb.from('attempts').insert({
       user_id:CU.id,status:'in_progress',score:0,
       answers:Array(questions.length).fill(null),
@@ -4006,7 +4017,7 @@ async function launchSession(questions,title,existingAtt=null){
     excluded:Array(questions.length).fill(null).map(()=>new Set()),
     examSec:att.exam_seconds||0,title,timed:isTimed,flagged:{},examLimit:examTimeLimit*60};
   eSec=ES.examSec;qSec=ES.qTimes[ES.cur]||0;
-  await prefetchStats(qIds);
+  if(existingAtt&&existingAtt.status!=='done')prefetchStats(qIds);
   document.getElementById('tb-title').textContent=title;
   document.getElementById('exam-t').textContent=efmt(eSec);
   document.getElementById('q-t').textContent=efmt(qSec);
@@ -4049,10 +4060,13 @@ async function launchSession(questions,title,existingAtt=null){
   setTimeout(function(){initDrawCanvas();showDrawBtn();},100);
 }
 
-async function eSave(){
+async function eSave(status){
   if(!eAttId)return;
   ES.examSec=eSec;ES.qTimes[ES.cur]=qSec;
-  await sb.from('attempts').update({score:ES.score,answers:ES.results,question_times:ES.qTimes,exam_seconds:eSec,current_question:ES.cur,updated_at:new Date().toISOString()}).eq('id',eAttId);
+  const row={score:ES.score,answers:ES.results,question_times:ES.qTimes,exam_seconds:eSec,current_question:ES.cur,updated_at:new Date().toISOString()};
+  if(status)row.status=status;
+  const{error}=await sb.from('attempts').update(row).eq('id',eAttId);
+  if(error&&status){try{toast('Could not save the exam. Check your connection and try again.');}catch(e){}}
 }
 
 function toggleESB(){eSBOpen=!eSBOpen;document.getElementById('exam-sb').classList.toggle('hidden',!eSBOpen);}
@@ -4686,8 +4700,7 @@ function formatQuestionText(txt){
 function eGoNext(){clearTimedTick();eRun=true;document.getElementById('exam-t').className='t-val';eNav(ES.cur+1);}
 async function eFinish(){
   clearInterval(eTick);clearInterval(qTick);eRun=false;qRun=false;
-  await sb.from('attempts').update({status:'done',updated_at:new Date().toISOString()}).eq('id',eAttId);
-  await eSave();document.getElementById('exam-bb').style.display='none';eRenderResults();
+  const _sv=eSave('done');document.getElementById('exam-bb').style.display='none';eRenderResults();await _sv;
 }
 function showEModal(id){document.getElementById(id).style.display='flex';}
 function hideEModal(id){document.getElementById(id).style.display='none';}
@@ -4701,8 +4714,7 @@ async function eForceEnd(){
   });
   saveSelections();
   clearInterval(eTick);clearInterval(qTick);eRun=false;qRun=false;
-  await sb.from('attempts').update({status:'done',updated_at:new Date().toISOString()}).eq('id',eAttId);
-  await eSave();document.getElementById('exam-bb').style.display='none';eRenderResults();
+  const _sv=eSave('done');document.getElementById('exam-bb').style.display='none';eRenderResults();await _sv;
 }
 async function eSuspend(){
   hideEModal('sus-modal');
@@ -4711,12 +4723,10 @@ async function eSuspend(){
     clearInterval(eTick);clearInterval(qTick);clearTimedTick();eRun=false;qRun=false;
     saveSelections();
     document.getElementById('sus-overlay').style.display='flex';
-    await sb.from('attempts').update({status:'suspended',updated_at:new Date().toISOString()}).eq('id',eAttId);
-    await eSave();
+    await eSave('suspended');
     return;
   }
-  await sb.from('attempts').update({status:'suspended',updated_at:new Date().toISOString()}).eq('id',eAttId);
-  await eSave();clearInterval(eTick);clearInterval(qTick);
+  const _sv=eSave('suspended');clearInterval(eTick);clearInterval(qTick);await _sv;
   ES=null;eAttId=null;eCheckMode=false;showPage('homePage');renderDashboard();
   initSupportFab();
 }
@@ -5369,8 +5379,11 @@ function toggleSupportChat(){
   }
 }
 
+let _fabInitFor=null;
 async function initSupportFab(){
   if(!CU)return;
+  if(_fabInitFor===CU.id){checkUnreadReplies();return;}
+  _fabInitFor=CU.id;
   const fab=document.getElementById('support-fab');
   if(fab)fab.style.display='flex';
   subscribeStudentSupport();
@@ -5981,11 +5994,11 @@ async function saveSubj(){
   if(track==='ju'&&!year){toast('Please select a year for UJ subjects');return;}
   if(track==='ju'&&!rotation){toast('Please select a rotation for UJ subjects');return;}
   const payload={name,description,icon,track,year:track==='ju'?year:null,rotation:track==='ju'?rotation:null};
-  if(editSubjId)await sb.from('subjects').update(payload).eq('id',editSubjId);
-  else await sb.from('subjects').insert(payload);
+  if(editSubjId)await (_homeCache=null,sb).from('subjects').update(payload).eq('id',editSubjId);
+  else await (_homeCache=null,sb).from('subjects').insert(payload);
   hideAModal('subj-modal');toast('System saved!');loadSubjTable();
 }
-async function delSubj(id){if(!confirm('Delete this system and all its topics/questions?'))return;await sb.from('subjects').delete().eq('id',id);toast('Deleted');loadSubjTable();}
+async function delSubj(id){if(!confirm('Delete this system and all its topics/questions?'))return;await (_homeCache=null,sb).from('subjects').delete().eq('id',id);toast('Deleted');loadSubjTable();}
 
 // CATEGORIES
 let editCatId=null;let aCats=[];
@@ -6039,11 +6052,11 @@ async function saveCat(){
   const name=document.getElementById('cm-name').value.trim();
   const subject_id=document.getElementById('cm-subj').value;
   if(!name||!subject_id){toast('Please fill all fields');return;}
-  if(editCatId)await sb.from('categories').update({name,subject_id}).eq('id',editCatId);
-  else await sb.from('categories').insert({name,subject_id});
+  if(editCatId)await (_homeCache=null,sb).from('categories').update({name,subject_id}).eq('id',editCatId);
+  else await (_homeCache=null,sb).from('categories').insert({name,subject_id});
   hideAModal('cat-modal');toast('Category saved!');loadCatsTable();
 }
-async function delCat(id){if(!confirm('Delete category and unlink its questions?'))return;await sb.from('categories').delete().eq('id',id);toast('Deleted');loadCatsTable();}
+async function delCat(id){if(!confirm('Delete category and unlink its questions?'))return;await (_homeCache=null,sb).from('categories').delete().eq('id',id);toast('Deleted');loadCatsTable();}
 
 // QUESTIONS
 let editQId=null;let selCorr=null;
@@ -6392,7 +6405,7 @@ async function confirmQuickAddTopic(){
   if(!name){toast('Enter a topic name');return;}
   var sid=document.getElementById('qm-subj').value;
   if(!sid){toast('Select a system first');return;}
-  const{data,error}=await sb.from('categories').insert({name:name,subject_id:sid}).select().single();
+  const{data,error}=await (_homeCache=null,sb).from('categories').insert({name:name,subject_id:sid}).select().single();
   if(error){toast('Error: '+error.message);return;}
   await loadQModalCats();
   document.getElementById('qm-cat').value=data.id;
@@ -7159,7 +7172,7 @@ async function parseAndFill(){
           if(catMatch){catSel.value=catMatch.value;parsedArr.push('Topic: '+parsedTopic);}
           else{
             // Auto-create topic
-            sb.from('categories').insert({name:parsedTopic,subject_id:subjMatch.value}).select().single().then(function(res){
+            (_homeCache=null,sb).from('categories').insert({name:parsedTopic,subject_id:subjMatch.value}).select().single().then(function(res){
               if(res.data){
                 loadQModalCats().then(function(){
                   var catSel2=document.getElementById('qm-cat');
@@ -7260,14 +7273,14 @@ async function saveDisc(){
   const name=document.getElementById('dm-name').value.trim();
   if(!name){toast('Name required');return;}
   let err;
-  if(editDiscId){const r=await sb.from('disciplines').update({name}).eq('id',editDiscId);err=r.error;}
-  else{const r=await sb.from('disciplines').insert({name});err=r.error;}
+  if(editDiscId){const r=await (_homeCache=null,sb).from('disciplines').update({name}).eq('id',editDiscId);err=r.error;}
+  else{const r=await (_homeCache=null,sb).from('disciplines').insert({name});err=r.error;}
   if(err){toast('Error: '+err.message);return;}
   hideAModal('disc-modal');toast('Subject saved!');loadDiscTable();
 }
 async function delDisc(id){
   if(!confirm('Delete this subject?'))return;
-  await sb.from('disciplines').delete().eq('id',id);
+  await (_homeCache=null,sb).from('disciplines').delete().eq('id',id);
   toast('Deleted');loadDiscTable();
 }
 
