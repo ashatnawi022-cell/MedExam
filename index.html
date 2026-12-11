@@ -2818,11 +2818,11 @@ function renderJUCreateExamHTML(){
         </div>
         <div id="gen-warning" style="display:none;background:var(--amber-light);color:var(--amber);border-radius:8px;padding:9px 12px;font-size:13px;margin-bottom:14px;"></div>
         <div style="background:var(--gray50);border:1.5px solid var(--gray200);border-radius:10px;padding:12px 16px;margin-bottom:16px;">
-          <div style="font-size:13px;font-weight:700;color:var(--gray700);margin-bottom:10px;">⏰ Exam Time Limit <span style="font-weight:400;color:var(--gray400);">(optional)</span></div>
+          <div style="font-size:13px;font-weight:700;color:var(--gray700);margin-bottom:10px;">⏱️ Time limit</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${[0,30,60,90,120,180].map(m=>`<button type="button" onclick="setExamTimeLimit(${m})" class="btn btn-sm${examTimeLimit===m?' btn-primary':' btn-secondary'}" style="min-width:52px;">${m===0?'None':m+'min'}</button>`).join('')}
+            ${[[1.5,'Normal','1.5 min / question'],[2.5,'Extra','2.5 min / question']].map(([r,l,sub])=>`<button type="button" data-tlrate="${r}" onclick="setExamTimeRate(${r})" class="btn btn-sm${examTimeRate===r?' btn-primary':' btn-secondary'}" style="flex:1;min-width:130px;flex-direction:column;line-height:1.25;padding:8px 12px;"><span style="font-weight:700;">${l}</span><span style="font-size:11px;opacity:.8;font-weight:500;">${sub}</span></button>`).join('')}
           </div>
-          ${examTimeLimit>0?`<div style="font-size:12px;color:var(--amber);margin-top:8px;">⚠️ Exam will auto-submit when ${examTimeLimit} minutes are up.</div>`:''}
+          <div id="tl-note" style="font-size:12px;margin-top:8px;"></div>
         </div>
         <button class="btn btn-primary btn-lg" id="gen-btn" onclick="generateSession()" disabled>Generate Session →</button>
       </div>
@@ -2879,6 +2879,7 @@ function updateSliderLabel(){
 function qCountSliderInput(v){
   const input=document.getElementById('qcount-input');
   if(input)input.value=v;
+  tlNoteUpdate();
 }
 function qCountInputChanged(v){
   const slider=document.getElementById('qcount-slider');
@@ -2890,6 +2891,7 @@ function qCountInputChanged(v){
   if(n<min)n=min;
   if(n>max)n=max;
   slider.value=n;
+  tlNoteUpdate();
 }
 function qCountInputBlur(){
   const slider=document.getElementById('qcount-slider');
@@ -2903,6 +2905,7 @@ function qCountInputBlur(){
   if(n>max)n=max;
   input.value=n;
   slider.value=n;
+  tlNoteUpdate();
 }
 
 function updateCountDisplay(all,nw,wr,fl){
@@ -2936,7 +2939,7 @@ function updateCountDisplay(all,nw,wr,fl){
     }
     if(slashMaxEl)slashMaxEl.textContent=`/ ${max||1}`;
     if(maxEl)maxEl.innerHTML=`(${avail} available, max ${qLimitBroken?'<b class="qlim-999">999</b>':cap})`;
-    qLimitSync();
+    qLimitSync();tlNoteUpdate();
     if(genBtn)genBtn.disabled=avail===0;
   }
 }
@@ -3083,11 +3086,11 @@ function renderCreateExamHTML(){
         <div id="gen-warning" style="display:none;background:var(--amber-light);color:var(--amber);border-radius:8px;padding:9px 12px;font-size:13px;margin-bottom:14px;"></div>
         <!-- Exam-level timer -->
         <div style="background:var(--gray50);border:1.5px solid var(--gray200);border-radius:10px;padding:12px 16px;margin-bottom:16px;">
-          <div style="font-size:13px;font-weight:700;color:var(--gray700);margin-bottom:10px;">⏰ Exam Time Limit <span style="font-weight:400;color:var(--gray400);">(optional)</span></div>
+          <div style="font-size:13px;font-weight:700;color:var(--gray700);margin-bottom:10px;">⏱️ Time limit</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${[0,30,60,90,120,180].map(m=>`<button type="button" onclick="setExamTimeLimit(${m})" class="btn btn-sm${examTimeLimit===m?' btn-primary':' btn-secondary'}" style="min-width:52px;">${m===0?'None':m+'min'}</button>`).join('')}
+            ${[[1.5,'Normal','1.5 min / question'],[2.5,'Extra','2.5 min / question']].map(([r,l,sub])=>`<button type="button" data-tlrate="${r}" onclick="setExamTimeRate(${r})" class="btn btn-sm${examTimeRate===r?' btn-primary':' btn-secondary'}" style="flex:1;min-width:130px;flex-direction:column;line-height:1.25;padding:8px 12px;"><span style="font-weight:700;">${l}</span><span style="font-size:11px;opacity:.8;font-weight:500;">${sub}</span></button>`).join('')}
           </div>
-          ${examTimeLimit>0?`<div style="font-size:12px;color:var(--amber);margin-top:8px;">⚠️ Exam will auto-submit when ${examTimeLimit} minutes are up.</div>`:''}
+          <div id="tl-note" style="font-size:12px;margin-top:8px;"></div>
         </div>
         <button class="btn btn-primary btn-lg" id="gen-btn" onclick="generateSession()" disabled>Generate Session  </button>
       </div>
@@ -3138,6 +3141,7 @@ let randomMode=false;
 let timedMode=false;
 let timedPerQ=60; // seconds per question in timed mode
 let examTimeLimit=0; // exam-level time limit in minutes (0=none)
+let examTimeRate=0;  // minutes per question for the exam time limit: 0 = off, 1.5 = normal, 2.5 = extra
 let examTimerTick=null; // true = ignore all filters, pull from all questions
 
 function toggleDisc(id){
@@ -3389,10 +3393,11 @@ async function generateSession(){
   const finalPool=sampledIds.map(id=>byId[id]).filter(Boolean);
   const title=randomMode?'Random Session':
     `${[...selSubjects].map(sid=>allSubjects.find(s=>s.id===sid)?.name||'').join(', ')} · ${qFilter==='all'?'All Qs':qFilter==='new'?'New Qs':qFilter==='flagged'?'Flagged Qs':'Wrong Qs'}`;
-  var savedLimit=examTimeLimit;examTimeLimit=0;
+  examTimeLimit=0;
+  const _limitSecs=examTimeRate?Math.round(finalPool.length*examTimeRate*60):0;
   const _started=await launchSession(finalPool,title);
-  if(_started===false){examTimeLimit=savedLimit;return;}
-  if(savedLimit)ES.examLimit=savedLimit*60;
+  if(_started===false)return;
+  if(_limitSecs&&ES)ES.examLimit=_limitSecs;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4073,10 +4078,10 @@ async function launchSession(questions,title,existingAtt=null){
   uwSyncBlockBar();uwUpdateBlockTime();
   const isAns=ES.results[ES.cur]!==null;
   eRun=!isAns;qRun=!isAns;
-  var examLimitSecs=ES.examLimit||0;
   eTick=setInterval(()=>{
     if(eRun){
       eSec++;
+      var examLimitSecs=(ES&&ES.examLimit)||0;
       document.getElementById('exam-t').textContent=efmt(eSec);
       // Exam time limit countdown
       if(examLimitSecs>0){
@@ -4832,6 +4837,16 @@ var timedSecsLeft=0;
 var timedCountdownQIdx=-1; // which question index the running countdown belongs to
 function toggleTimedMode(){timedMode=!timedMode;showCreateExam();}
 function setExamTimeLimit(mins){examTimeLimit=mins;showCreateExam();}
+function setExamTimeRate(r){examTimeRate=examTimeRate===r?0:r;
+  document.querySelectorAll('[data-tlrate]').forEach(bt=>{const on=parseFloat(bt.dataset.tlrate)===examTimeRate;bt.classList.toggle('btn-primary',on);bt.classList.toggle('btn-secondary',!on);});
+  tlNoteUpdate();}
+function tlFmt(min){const h=Math.floor(min/60),m=Math.round(min-h*60);return h?(h+' h'+(m?' '+m+' min':'')):m+' min';}
+function tlNoteUpdate(){
+  const el=document.getElementById('tl-note');if(!el)return;
+  const n=parseInt(document.getElementById('qcount-slider')?.value)||0;
+  if(!examTimeRate){el.style.color='var(--gray400)';el.textContent='No time limit. Tap an option to turn one on (tap it again to turn it off).';return;}
+  el.style.color='var(--amber)';el.textContent=`⚠️ ${n} questions × ${examTimeRate} min = ${tlFmt(n*examTimeRate)}. The exam auto-submits when time is up.`;
+}
 function clearTimedTick(){if(timedTick){clearInterval(timedTick);timedTick=null;}}
 function startTimedCountdown(){
   clearTimedTick();
