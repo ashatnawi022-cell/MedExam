@@ -3141,6 +3141,7 @@ let randomMode=false;
 let timedMode=false;
 let timedPerQ=60; // seconds per question in timed mode
 let examTimeLimit=0; // exam-level time limit in minutes (0=none)
+let _pendingExamLimit=0; // limit for the next new attempt, set just before launchSession
 let examTimeRate=0;  // minutes per question for the exam time limit: 0 = off, 1.5 = normal, 2.5 = extra
 let examTimerTick=null; // true = ignore all filters, pull from all questions
 
@@ -3394,10 +3395,10 @@ async function generateSession(){
   const title=randomMode?'Random Session':
     `${[...selSubjects].map(sid=>allSubjects.find(s=>s.id===sid)?.name||'').join(', ')} · ${qFilter==='all'?'All Qs':qFilter==='new'?'New Qs':qFilter==='flagged'?'Flagged Qs':'Wrong Qs'}`;
   examTimeLimit=0;
-  const _limitSecs=examTimeRate?Math.round(finalPool.length*examTimeRate*60):0;
+  _pendingExamLimit=examTimeRate?Math.round(finalPool.length*examTimeRate*60):0;
   const _started=await launchSession(finalPool,title);
+  _pendingExamLimit=0;
   if(_started===false)return;
-  if(_limitSecs&&ES)ES.examLimit=_limitSecs;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4044,6 +4045,9 @@ async function launchSession(questions,title,existingAtt=null){
   const TIMED_RE=/\s*·\s*Timed$/;
   const isTimed=(att&&att.status!=='done')?TIMED_RE.test(att.filter_type||''):(timedMode||TIMED_RE.test(title||''));
   title=(title||'').replace(TIMED_RE,'');
+  // Exam time limit (seconds) is saved on the attempt so it survives suspend/resume.
+  const _examLimit=(att&&att.status!=='done')?(att.exam_limit_seconds||0):(_pendingExamLimit||0);
+  _pendingExamLimit=0;
   if(!att||att.status==='done'){
     prefetchStats(qIds); // runs alongside the insert instead of after it
     const{data:newAtt}=await sb.from('attempts').insert({
@@ -4053,6 +4057,7 @@ async function launchSession(questions,title,existingAtt=null){
       exam_seconds:0,current_question:0,
       question_ids:qIds,
       filter_type:title+(isTimed?' · Timed':''),
+      exam_limit_seconds:_examLimit,
       track:appTrack||'usmle',
       year:juYear||null,
       rotation:juRotation||null
@@ -4065,7 +4070,7 @@ async function launchSession(questions,title,existingAtt=null){
     mySelections:loadSelections(att.id,questions.length)||Array(questions.length).fill(null),
     qTimes:att.question_times||Array(questions.length).fill(0),
     excluded:Array(questions.length).fill(null).map(()=>new Set()),
-    examSec:att.exam_seconds||0,title,timed:isTimed,flagged:{},examLimit:examTimeLimit*60};
+    examSec:att.exam_seconds||0,title,timed:isTimed,flagged:{},examLimit:_examLimit};
   eSec=ES.examSec;qSec=ES.qTimes[ES.cur]||0;
   if(existingAtt&&existingAtt.status!=='done')prefetchStats(qIds);
   document.getElementById('tb-title').textContent=title;
@@ -7544,7 +7549,8 @@ function attInfoPlace(btn){
 async function attInfoShow(btn,pinned){
   const id=btn.dataset.att,att=_attInfoAtts[id];if(!att)return;
   const b=attInfoBox();_attInfoCur=id;b.dataset.pinned=pinned?'1':'';
-  const head=`<div class="aip-row"><span class="aip-k">Includes</span>${attInfoMode(att.filter_type)}</div>`;
+  const _lim=att.exam_limit_seconds||0;
+  const head=`<div class="aip-row"><span class="aip-k">Includes</span>${attInfoMode(att.filter_type)}</div>`+(_lim?`<div class="aip-row"><span class="aip-k">Time limit</span>${tlFmt(_lim/60)}${att.status!=='done'?` · <b>${tlFmt(Math.max(0,_lim-(att.exam_seconds||0))/60)} left</b>`:''}</div>`:'');
   const render=list=>{b.innerHTML=head+`<div class="aip-row"><span class="aip-k">Topics</span>${list}</div>`;attInfoPlace(btn);};
   if(_attInfoCache[id]){render(_attInfoCache[id]);return;}
   render('<span class="aip-dim">Loading…</span>');
