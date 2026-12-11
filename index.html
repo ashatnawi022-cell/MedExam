@@ -3235,7 +3235,7 @@ async function refreshCounts(){
       pool=fullScopePool.filter(q=>catIdSet.has(q.category_id));
     }
 
-    const{data:atts,error:e3}=await scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id));
+    const{data:atts,error:e3}=await scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id)).order('created_at',{ascending:true});
     if(e3)console.error('attempts error:',e3);
     const answeredMap={};
     (atts||[]).forEach(att=>{
@@ -3316,7 +3316,7 @@ async function generateSession(){
   // Fetch lightweight rows only (id/category_id/discipline_id), fully paginated so a subject
   // with more than 1000 questions doesn't get silently truncated by PostgREST's default page cap.
   const POOL_COLS='id,category_id,discipline_id,case_key,case_part';
-  const _attsGenP=qFilter!=='all'&&qFilter!=='flagged'?scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id)).then(r=>r):null;
+  const _attsGenP=qFilter!=='all'&&qFilter!=='flagged'?scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id)).order('created_at',{ascending:true}).then(r=>r):null;
   if(randomMode){
     const{data:qs}=genScopeCatIds.length
       ?await fetchAllRows(()=>sb.from('questions').select(POOL_COLS).in('category_id',genScopeCatIds.filter(id=>!_genExtra.has(id))))
