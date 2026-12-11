@@ -4911,7 +4911,7 @@ async function showAnalytics(){
   }
   // Gather all question IDs attempted
   const allQIds=[...new Set(atts.flatMap(a=>a.question_ids||[]))];
-  const{data:questions}=await sb.from('questions').select('id,category_id,subject_id,categories(name),subjects(name)').in('id',allQIds);
+  const{data:questions}=await sb.from('questions').select('id,category_id,categories(name)').in('id',allQIds);
   const qMap={};(questions||[]).forEach(function(q){qMap[q.id]=q;});
   // Build per-question result map: qId -> [true/false results]
   const qResults={};
@@ -7501,11 +7501,11 @@ async function attInfoShow(btn,pinned){
   const ids=att.question_ids||[];
   let html='<span class="aip-dim">No questions</span>';
   if(ids.length){
-    const{data,error}=await sb.from('questions').select('id,category_id,categories(name),subjects(name)').in('id',ids);
+    const{data,error}=await sb.from('questions').select('id,category_id,categories(name,subjects(name))').in('id',ids);
     if(error||!data){html='<span class="aip-dim">Could not load topics</span>';}
     else{
       const subs={};
-      data.forEach(q=>{const sn=q.subjects?.name||'Other',cn=q.categories?.name||'Uncategorised';(subs[sn]=subs[sn]||{});subs[sn][cn]=(subs[sn][cn]||0)+1;});
+      data.forEach(q=>{const sn=q.categories?.subjects?.name||'Other',cn=q.categories?.name||'Uncategorised';(subs[sn]=subs[sn]||{});subs[sn][cn]=(subs[sn][cn]||0)+1;});
       const names=Object.keys(subs).sort();
       html=names.map(sn=>{const cats=Object.entries(subs[sn]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
         return (names.length>1?`<div class="aip-sub">${attEsc(sn)}</div>`:'')+`<ul class="aip-list">${cats.map(([c,n])=>`<li>${attEsc(c)} <span class="aip-dim">(${n})</span></li>`).join('')}</ul>`;}).join('');
