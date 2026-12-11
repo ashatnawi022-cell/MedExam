@@ -162,6 +162,14 @@ textarea.form-input{resize:vertical;min-height:80px;}
 .attempts-list{display:flex;flex-direction:column;gap:9px;}
 .att-row{background:white;border-radius:var(--radius);border:0.5px solid var(--gray200);padding:14px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow);}
 .att-info{flex:1;min-width:0;}
+.att-eye{background:none;border:none;color:var(--gray400);cursor:pointer;padding:6px;border-radius:7px;display:flex;align-items:center;flex-shrink:0;}
+.att-eye:hover,.att-eye:focus-visible{color:var(--blue);background:var(--gray100);outline:none;}
+.att-info-pop{position:fixed;z-index:9999;display:none;width:300px;max-width:calc(100vw - 16px);max-height:60vh;overflow:auto;background:white;border:0.5px solid var(--gray200);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.16);padding:12px 14px;font-size:13px;line-height:1.45;color:var(--gray800,#1f2937);}
+.att-info-pop .aip-row+.aip-row{margin-top:10px;padding-top:10px;border-top:0.5px solid var(--gray200);}
+.att-info-pop .aip-k{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--gray400);margin-bottom:3px;}
+.att-info-pop .aip-sub{font-weight:700;margin-top:6px;}
+.att-info-pop .aip-list{margin:2px 0 0 18px;padding:0;}
+.att-info-pop .aip-dim{color:var(--gray400);}
 .att-title{font-size:14px;font-weight:700;margin-bottom:2px;}
 .att-meta{font-size:12px;color:var(--gray400);}
 .att-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;white-space:nowrap;flex-shrink:0;}
@@ -3684,6 +3692,7 @@ async function goMyExams(){
   const body=document.getElementById('homeBody');
   body.innerHTML='<div class="spinner-wrap"><div class="spinner"></div></div>';
   const{data:atts}=await scopeAtts(sb.from('attempts').select('*').eq('user_id',CU.id)).order('updated_at',{ascending:false});
+  _attInfoAtts={};(atts||[]).forEach(a=>_attInfoAtts[a.id]=a);
   body.innerHTML=`
     <div class="page-body" style="max-width:900px;margin:0 auto;padding:28px 24px 80px;">
       <div class="back-header">
@@ -3706,6 +3715,7 @@ async function goMyExams(){
                 <div class="att-title">${att.filter_type||'Session'}   ${done}/${qIds.length} answered</div>
                 <div class="att-meta">${new Date(att.updated_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · ${att.status==='done'?pct+'% score':att.status==='suspended'?(timedHid?'timed exam — results shown when it ends':done>0?pct+'% so far':'no answers yet'):'continue where you left off'}</div>
               </div>
+              <button class="att-eye" aria-label="What this exam includes" data-att="${att.id}" onmouseenter="attInfoShow(this)" onmouseleave="attInfoHide()" onfocus="attInfoShow(this)" onblur="attInfoHide()" onclick="event.stopPropagation();attInfoShow(this,true)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
               ${badge}
               <button onclick="deleteAtt('${att.id}')" style="background:var(--red-light);color:var(--red);border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;margin-left:8px;">  Delete</button>
             </div>`;
@@ -7450,6 +7460,62 @@ document.addEventListener('click',function(e){
   var w=window.open(u.href,'slides_'+stem.replace(/[^\w-]/g,'_'));
   if(w){try{w.focus();}catch(_){}}else{location.href=u.href;}
 },true);
+
+// ── My Exams: eye icon note — which questions (all / new / wrong…) and which topics an exam has ──
+let _attInfoAtts={},_attInfoCache={},_attInfoCur=null;
+function attInfoMode(t){
+  t=String(t||'');const timed=/·\s*Timed$/.test(t);t=t.replace(/\s*·\s*Timed$/,'');
+  let m;
+  if(/·\s*All Qs$/.test(t))m='<b>All questions</b>';
+  else if(/·\s*New Qs$/.test(t))m='<b>New questions only</b> (ones you had never answered)';
+  else if(/·\s*Wrong Qs$/.test(t))m='<b>Wrong questions only</b> (ones you had answered wrong)';
+  else if(/·\s*Flagged Qs$/.test(t))m='<b>Flagged questions only</b>';
+  else if(/^Random Session/.test(t))m='<b>A random mix</b> of all your subjects';
+  else if(/^Custom Session/.test(t))m='<b>A custom set</b> chosen by question ID';
+  else m='<b>'+attEsc(t||'Session')+'</b>';
+  return m+(timed?' · <b>timed</b>':'');
+}
+function attEsc(x){return String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function attInfoBox(){
+  let b=document.getElementById('att-info-pop');
+  if(!b){b=document.createElement('div');b.id='att-info-pop';b.className='att-info-pop';document.body.appendChild(b);
+    document.addEventListener('click',e=>{if(!e.target.closest('.att-eye')&&!e.target.closest('#att-info-pop'))attInfoHide(true);});
+    window.addEventListener('scroll',()=>attInfoHide(true),{passive:true});}
+  return b;
+}
+function attInfoPlace(btn){
+  const b=attInfoBox(),r=btn.getBoundingClientRect();
+  b.style.display='block';
+  const w=b.offsetWidth,h=b.offsetHeight;
+  let left=Math.min(Math.max(8,r.right-w),window.innerWidth-w-8);
+  let top=r.bottom+8;if(top+h>window.innerHeight-8)top=Math.max(8,r.top-h-8);
+  b.style.left=left+'px';b.style.top=top+'px';
+}
+async function attInfoShow(btn,pinned){
+  const id=btn.dataset.att,att=_attInfoAtts[id];if(!att)return;
+  const b=attInfoBox();_attInfoCur=id;b.dataset.pinned=pinned?'1':'';
+  const head=`<div class="aip-row"><span class="aip-k">Includes</span>${attInfoMode(att.filter_type)}</div>`;
+  const render=list=>{b.innerHTML=head+`<div class="aip-row"><span class="aip-k">Topics</span>${list}</div>`;attInfoPlace(btn);};
+  if(_attInfoCache[id]){render(_attInfoCache[id]);return;}
+  render('<span class="aip-dim">Loading…</span>');
+  const ids=att.question_ids||[];
+  let html='<span class="aip-dim">No questions</span>';
+  if(ids.length){
+    const{data,error}=await sb.from('questions').select('id,category_id,categories(name),subjects(name)').in('id',ids);
+    if(error||!data){html='<span class="aip-dim">Could not load topics</span>';}
+    else{
+      const subs={};
+      data.forEach(q=>{const sn=q.subjects?.name||'Other',cn=q.categories?.name||'Uncategorised';(subs[sn]=subs[sn]||{});subs[sn][cn]=(subs[sn][cn]||0)+1;});
+      const names=Object.keys(subs).sort();
+      html=names.map(sn=>{const cats=Object.entries(subs[sn]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+        return (names.length>1?`<div class="aip-sub">${attEsc(sn)}</div>`:'')+`<ul class="aip-list">${cats.map(([c,n])=>`<li>${attEsc(c)} <span class="aip-dim">(${n})</span></li>`).join('')}</ul>`;}).join('');
+      if(data.length<ids.length)html+=`<div class="aip-dim" style="margin-top:4px;">${ids.length-data.length} question(s) no longer in the bank</div>`;
+      _attInfoCache[id]=html;
+    }
+  }
+  if(_attInfoCur===id&&b.style.display==='block')render(html);
+}
+function attInfoHide(force){const b=document.getElementById('att-info-pop');if(!b)return;if(b.dataset.pinned&&!force)return;b.style.display='none';b.dataset.pinned='';_attInfoCur=null;}
 </script>
 </body>
 </html>
