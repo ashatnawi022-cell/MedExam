@@ -3887,6 +3887,7 @@ async function launchSessionReview(questions,att){
     questions,cur:0,
     score:att.score||answers.filter(function(a){return a===true;}).length,
     results:answers,
+    written:att.written||{},
     mySelections:loadSelections(att.id,questions.length)||Array(questions.length).fill(null),
     qTimes:att.question_times||Array(questions.length).fill(0),
     excluded:Array(questions.length).fill(null).map(function(){return new Set();}),
@@ -4058,6 +4059,7 @@ async function launchSession(questions,title,existingAtt=null){
     prefetchStats(qIds); // runs alongside the insert instead of after it
     const{data:newAtt}=await sb.from('attempts').insert({
       user_id:CU.id,status:'in_progress',score:0,
+      written:writtenEntries(questions),
       answers:Array(questions.length).fill(null),
       question_times:Array(questions.length).fill(0),
       exam_seconds:0,current_question:0,
@@ -4068,11 +4070,13 @@ async function launchSession(questions,title,existingAtt=null){
       year:juYear||null,
       rotation:juRotation||null
     }).select().single();
+    if(!newAtt){toast('Could not start the exam. Please retry.');return false;}
     att=newAtt;
   }
   eAttId=att.id;
   ES={questions,cur:att.current_question||0,score:att.score||0,
     results:(att.answers||[]).map(a=>a===null?null:a===true?true:false),
+    written:att.written||{},
     mySelections:loadSelections(att.id,questions.length)||Array(questions.length).fill(null),
     qTimes:att.question_times||Array(questions.length).fill(0),
     excluded:Array(questions.length).fill(null).map(()=>new Set()),
@@ -4121,13 +4125,113 @@ async function launchSession(questions,title,existingAtt=null){
   setTimeout(function(){initDrawCanvas();showDrawBtn();},100);
 }
 
+// A per-question entry distinguishes written attempts from historical MCQ attempts.
+function writtenEntries(questions){
+  return Object.fromEntries(questions.filter(q=>q.answer_type==='written'&&q.model_answer)
+    .map(q=>[q.id,{text:''}]));
+}
+function writtenAt(i){
+  return ES?.written?.[ES.questions[i]?.id];
+}
+function writtenDraft(input){
+  const session=ES;
+  writtenAt(ES.cur).text=input.value;
+  document.getElementById('esubBtn').disabled=!input.value.trim();
+  document.getElementById('written-count').textContent=input.value.length+' / 1000';
+  clearTimeout(session.draftTimer);
+  session.draftTimer=setTimeout(()=>{if(ES===session&&!eCheckMode&&!session.finished)eSave();},800);
+}
+function writtenField(a,sub){
+  return `<label for="written-input" style="font-weight:600;font-size:14px">Your answer</label>
+    <textarea id="written-input" class="form-input" rows="4" maxlength="1000"
+      style="width:100%;resize:vertical;font:inherit;line-height:1.5;padding:12px;margin:6px 0"
+      placeholder="Type a short answer…" ${sub?'readonly':''} oninput="writtenDraft(this)">${mdEsc(a.text)}</textarea>
+    ${sub?'':`<small id="written-count" style="align-self:flex-end">${a.text.length} / 1000</small>`}`;
+}
+function writtenFeedback(q,a,nav){
+  const labels={correct:'Correct',partial:'Partly correct',wrong:'Incorrect',skipped:'Unanswered'};
+  const ok=ES.results[ES.cur];
+  const manual=a.verdict==='manual';
+  const label=a.self!==undefined?(a.self?'Correct':'Incorrect')+' · Self-marked':
+    manual?'Check your answer':labels[a.verdict]||'Unanswered';
+  const action=a.text.trim()&&a.verdict!=='correct'?
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+      ${!ok?`<button class="btn btn-primary" onclick="writtenMark(true)">${manual?'Count as correct':'I was right — count it as correct'}</button>`:''}
+      ${ok||a.self===undefined&&manual?`<button class="btn btn-secondary" onclick="writtenMark(false)">${manual?'Count as incorrect':'Undo correction'}</button>`:''}
+    </div>`:'';
+  return `<div class="exp-box" style="overflow-wrap:anywhere;margin-top:14px">
+    <div role="status" class="exp-verdict ${ok?'verdict-ok':'verdict-bad'}"
+      ${!ok&&(manual||a.verdict==='partial')?'style="background:#fff7db;color:#854d0e"':''}>${label}</div>
+    <div class="exp-sec">
+      ${manual&&a.self===undefined?'Automatic grading unavailable. Compare your answer below and mark it yourself.':mdEsc(a.feedback||'')}
+      ${a.verdict==='partial'&&!ok?'<p>Partial answers count as incorrect.</p>':''}
+      <div class="exp-sec-title" style="margin-top:14px">Model answer</div>
+      <div style="white-space:pre-wrap;font-weight:600">${mdEsc(q.model_answer)}</div>${action}
+    </div>
+    ${q.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body hlable">${mdFmt(q.explanation)}</div></div>`:''}
+    ${q.take_home_message?`<div class="exp-sec"><div class="exp-sec-title">Take-home message</div><div class="takehome hlable">${mdFmt(q.take_home_message)}</div></div>`:''}
+  </div>${eCheckMode?'<button class="btn btn-secondary" onclick="writtenResults()">View updated results</button>':''}${nav}`;
+}
+function writtenResults(){
+  document.getElementById('exam-bb').style.display='none';
+  eRenderResults();
+}
+function writtenMark(ok){
+  const a=writtenAt(ES.cur);
+  if(!a?.text.trim()||!a.verdict||a.verdict==='correct'||ES.timed&&!eCheckMode)return;
+  if(!ok&&a.verdict!=='manual')delete a.self;else a.self=ok;
+  ES.results[ES.cur]=ok;
+  ES.score=ES.results.filter(Boolean).length;
+  eSave();eRenderQ();
+}
+async function requestGrade(id,text){
+  if(!text.trim())return {verdict:'skipped'};
+  let timer;
+  try{
+    const response=await Promise.race([
+      sb.functions.invoke('grade-written',{body:{question_id:id,answer:text.trim()}}),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),15000);})
+    ]);
+    const data=response?.data;
+    if(!response?.error&&['correct','partial','wrong'].includes(data?.verdict))
+      return {verdict:data.verdict,feedback:String(data.feedback||'').slice(0,300)};
+  }catch(error){ /* Self-marking also works offline. */ }
+  finally{clearTimeout(timer);}
+  return {verdict:'manual'};
+}
+async function submitWritten(auto){
+  const session=ES,i=session.cur,q=session.questions[i],a=writtenAt(i);
+  if(session.grading||(!auto&&!a.text.trim()))return;
+  session.grading=true;
+  qRun=false;eRun=false;clearTimedTick();session.qTimes[i]=qSec;
+  const btn=document.getElementById('esubBtn');
+  btn.disabled=true;btn.textContent='Checking…';
+  document.getElementById('written-input').readOnly=true;
+  eSave();
+  const grade=await requestGrade(q.id,a.text);
+  session.grading=false;
+  if(ES!==session||session.finished)return;
+  Object.assign(a,grade);
+  session.results[i]=grade.verdict==='correct';
+  session.score=session.results.filter(Boolean).length;
+  eSave();eRenderQ();
+}
+
 async function eSave(status){
   if(!eAttId)return;
-  ES.examSec=eSec;ES.qTimes[ES.cur]=qSec;
+  const session=ES,id=eAttId;
+  clearTimeout(session.draftTimer);
+  if(!eCheckMode){ES.examSec=eSec;ES.qTimes[ES.cur]=qSec;}
   const row={score:ES.score,answers:ES.results,question_times:ES.qTimes,exam_seconds:eSec,current_question:ES.cur,updated_at:new Date().toISOString()};
   if(status)row.status=status;
-  const{error}=await sb.from('attempts').update(row).eq('id',eAttId);
-  if(error&&status){try{toast('Could not save the exam. Check your connection and try again.');}catch(e){}}
+  if(eCheckMode){delete row.current_question;delete row.question_times;delete row.exam_seconds;}
+  row.written=session.written;
+  // Snapshot before queueing so a late draft cannot overwrite the final score.
+  const snapshot=JSON.parse(JSON.stringify(row));
+  const save=()=>sb.from('attempts').update(snapshot).eq('id',id);
+  session.saving=(session.saving||Promise.resolve()).then(save,save).catch(error=>({error}));
+  const {error}=await session.saving;
+  if(error){try{toast('Could not save the exam. Check your connection and try again.');}catch(e){}}
 }
 
 function toggleESB(){eSBOpen=!eSBOpen;document.getElementById('exam-sb').classList.toggle('hidden',!eSBOpen);}
@@ -4164,8 +4268,8 @@ function eSecBadge(q){
 }
 
 async function eNav(i){
-  if(!ES)return;const Q=ES.questions;if(i<0||i>=Q.length)return;
-  ES.qTimes[ES.cur]=qSec;eSave();ES.cur=i;
+  if(!ES||ES.grading)return;const Q=ES.questions;if(i<0||i>=Q.length)return;
+  if(!eCheckMode)eSave();ES.cur=i;
   const isAns=ES.results[i]!==null;
   qSec=ES.qTimes[i]||0;document.getElementById('q-t').textContent=efmt(qSec);
   if(isAns){qRun=false;document.getElementById('q-t').className='t-val paused';if(!eCheckMode){eRun=true;document.getElementById('exam-t').className='t-val';}}
@@ -4271,6 +4375,7 @@ document.addEventListener('mouseup',doHighlight);
 document.addEventListener('touchend',doHighlight);
 
 function eTogExcl(i,ev){
+  if(eCheckMode||writtenAt(ES.cur))return;
   if(ev){ev.stopPropagation();ev.preventDefault();}
   if(ES.results[ES.cur]!==null)return;
   // A click that's really the tail end of a text-selecting drag (the user dragging across
@@ -4318,6 +4423,7 @@ function eTogExcl(i,ev){
 }
 
 function ePickOpt(i,ev){
+  if(eCheckMode||writtenAt(ES.cur))return;
   if(ES.results[ES.cur]!==null)return;
   const excl=ES.excluded[ES.cur];if(excl.has(i))return;
   ES.mySelections[ES.cur]=i;
@@ -4350,6 +4456,8 @@ function ePickOpt(i,ev){
 
 async function eSubmit(autoSubmit=false){
   const cur=ES.cur;if(ES.results[cur]!==null)return;
+  if(eCheckMode||ES.finished)return;
+  if(writtenAt(cur))return submitWritten(autoSubmit);
   let i=ES.mySelections[cur];
   if(i===null||i===undefined){
     // Timed countdown ran out with nothing chosen: lock it in as unanswered/wrong.
@@ -4379,8 +4487,7 @@ async function eSubmit(autoSubmit=false){
 }
 async function persistAnswer(qid,i){
   try{
-    await sb.from('attempts').update({status:'in_progress'}).eq('id',eAttId);
-    await eSave();
+    await eSave('in_progress');
     if(i<0)return;
     // Atomic server-side increment (question_stats is read-only to clients).
     const q=ES&&ES.questions.find(x=>x.id===qid);
@@ -4404,9 +4511,13 @@ async function prefetchStats(ids){
 }
 
 async function eRenderQ(){
-  if(!ES)return;
+  if(!ES||ES.grading)return;
+  const session=ES,written=writtenAt(ES.cur);
+  const answered=ES.results.filter(r=>r!==null).length;
+  document.getElementById('score-chip').textContent=ES.timed&&!eCheckMode?'':'Score: '+ES.score+' / '+answered;
+  document.getElementById('eprog').style.width=Math.round(answered/ES.questions.length*100)+'%';
   const Q=ES.questions;const cur=ES.cur;const q=Q[cur];
-  const sub=ES.results[cur]!==null;const myI=ES.mySelections[cur];const excl=ES.excluded[cur];
+  const sub=eCheckMode||ES.results[cur]!==null;const myI=ES.mySelections[cur];const excl=ES.excluded[cur];
   // Timed mode: a submitted answer is locked but NOT revealed until the exam is ended/finished
   // (review mode = eCheckMode reveals everything).
   const locked=sub&&ES.timed&&!eCheckMode;
@@ -4436,14 +4547,15 @@ async function eRenderQ(){
   // default theme's "How others answered" bars already read from. Fetched once, before building the
   // choice rows, so the UWorld theme can show a real per-choice % tag (never fabricated/randomized).
   let stats=null;
-  if(isAns){
+  if(isAns&&!written){
     if(STATS_CACHE[q.id]!==undefined)stats=STATS_CACHE[q.id];
     else{const{data}=await sb.from('question_stats').select('*').eq('question_id',q.id).maybeSingle();stats=data||null;STATS_CACHE[q.id]=stats;}
   }
+  if(ES!==session||ES.cur!==cur||ES.grading)return;
   const statCounts=stats?.option_counts||[];
   const statTotal=stats?.total_answers||0;
   const pctOf=i=>statTotal>0?Math.round((statCounts[i]||0)/statTotal*100):null;
-  const optsHtml=opts.map((o,i)=>{
+  const optsHtml=written?writtenField(written,sub):opts.map((o,i)=>{
     let cls='opt';
     if(isAns){if(i===myI&&ES.results[cur])cls+=' correct';else if(i===myI&&!ES.results[cur])cls+=' wrong';if(i===q.correct_answer&&!ES.results[cur])cls+=' show-ans';}
     else{if(excl.has(i))cls+=' excl';if(myI===i)cls+=' sel-opt';}
@@ -4522,7 +4634,8 @@ async function eRenderQ(){
     const navBtnHtml=`${cur<Q.length-1?`<button class="next-btn" onclick="${eCheckMode?'eNav(ES.cur+1)':'eGoNext()'}">Next Question →</button>`:''}
     ${cur===Q.length-1&&!eCheckMode?`<button class="next-btn" onclick="eFinish()">See Final Results</button>`:''}
     ${cur===Q.length-1&&eCheckMode?`<button class="next-btn" onclick="eGoHome()">  Go Home</button>`:''}`;
-    if(uw){
+    if(written)expHtml=writtenFeedback(q,written,navBtnHtml);
+    else if(uw){
       const correctRateTxt=statTotal>0?Math.round((statCounts[q.correct_answer]||0)/statTotal*100)+'%':'—';
       const timeSpentTxt=efmt(ES.qTimes[cur]||0);
       const catLabelU=q.category||'General';
@@ -4613,7 +4726,7 @@ async function eRenderQ(){
       <div class="qtext hlable" id="qtext-content"></div>
       <div class="opts">${optsHtml}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
-        ${(!isAns&&!locked)?`<button class="sub-btn" id="esubBtn" onclick="eSubmit()" ${myI===null||myI===undefined?'disabled':''}>${uw?'Submit':'Submit Answer'}</button>`:'<div></div>'}
+        ${(!isAns&&!locked)?`<button class="sub-btn" id="esubBtn" onclick="eSubmit()" ${(written?!written.text.trim():myI==null)?'disabled':''}>${written&&!ES.timed?'Check answer':uw?'Submit':'Submit Answer'}</button>`:'<div></div>'}
         <div style="display:flex;gap:6px;align-items:center;">
           <button class="flag-btn" id="flag-btn-q" onclick="flagQ(${cur})" title="Bookmark for later">🚩 Flag</button>
           ${isAns?`<button class="flag-btn" onclick="reportQ(${cur})" title="Report an issue with this question" style="font-size:11px;">⚑ Report</button>`:''}
@@ -4761,6 +4874,9 @@ function formatQuestionText(txt){
 }
 function eGoNext(){clearTimedTick();eRun=true;document.getElementById('exam-t').className='t-val';eNav(ES.cur+1);}
 async function eFinish(){
+  if(ES.grading||ES.finished)return;
+  if(ES.results.some(r=>r===null))return showEModal('end-modal');
+  ES.finished=true;clearTimedTick();
   clearInterval(eTick);clearInterval(qTick);eRun=false;qRun=false;
   const _sv=eSave('done');document.getElementById('exam-bb').style.display='none';eRenderResults();await _sv;
 }
@@ -4768,18 +4884,48 @@ function showEModal(id){document.getElementById(id).style.display='flex';}
 function hideEModal(id){document.getElementById(id).style.display='none';}
 async function eForceEnd(){
   hideEModal('end-modal');
+  if(ES.grading||ES.finished||eCheckMode)return;
+  ES.finished=true;clearTimedTick();
+  const session=ES, drafts=[];
   ES.questions.forEach((q,i)=>{
     if(ES.results[i]!==null)return;
+    const a=writtenAt(i);
+    if(a){
+      ES.results[i]=false;
+      a.verdict='skipped';
+      if(a.text.trim()&&ES.timed)drafts.push(i);
+      else a.text='';
+      return;
+    }
     const pick=ES.mySelections[i];
     if(ES.timed&&pick!==null&&pick!==undefined&&pick>=0){const ok=pick===q.correct_answer;ES.results[i]=ok;if(ok)ES.score++;}
     else{ES.results[i]=false;ES.mySelections[i]=-1;}
   });
   saveSelections();
   clearInterval(eTick);clearInterval(qTick);eRun=false;qRun=false;
+  if(drafts.length){
+    ES.grading=true;
+    document.getElementById('exam-content').innerHTML='<p role="status">Checking written answers…</p>';
+    // Bound both concurrency and the delay before results. Remaining drafts use self-marking.
+    const deadline=Date.now()+15000;
+    await Promise.all(Array.from({length:Math.min(3,drafts.length)},async()=>{
+    while(drafts.length){
+      const i=drafts.shift();
+      const a=writtenAt(i);
+      Object.assign(a,Date.now()<deadline?await requestGrade(session.questions[i].id,a.text):{verdict:'manual'});
+      if(ES!==session)return;
+      ES.results[i]=a.verdict==='correct';
+    }
+    }));
+    if(ES!==session)return;
+    ES.score=ES.results.filter(Boolean).length;
+    ES.grading=false;
+  }
   const _sv=eSave('done');document.getElementById('exam-bb').style.display='none';eRenderResults();await _sv;
 }
 async function eSuspend(){
   hideEModal('sus-modal');
+  if(ES.grading||ES.finished)return;
   if(ES&&ES.timed&&!eCheckMode){
     // Timed exam: keep the exam screen (nothing revealed), blur it and show a pause box.
     clearInterval(eTick);clearInterval(qTick);clearTimedTick();eRun=false;qRun=false;
@@ -4809,6 +4955,8 @@ function eRenderResults(){
   else if(pct>=70){msg='Good Job!';sub='Solid effort — a few areas to revisit.';col='#2563eb';emoji='👍';}
   else if(pct>=50){msg='Keep Going!';sub='Review the missed questions below.';col='#d97706';emoji='💪';}
   else{msg="Don't Give Up!";sub='Practice makes perfect. Review and retry!';col='#dc2626';emoji='📖';}
+  const pending=Q.map((q,i)=>i).filter(i=>writtenAt(i)?.verdict==='manual'&&writtenAt(i).self===undefined);
+  if(pending.length){msg='Self-marking needed';sub='Unmarked answers count as incorrect until you review them.';emoji='✎';col='#926000';}
   const avgT=ES.qTimes.filter(t=>t>0).length>0?Math.round(ES.qTimes.filter(t=>t>0).reduce((a,b)=>a+b,0)/ES.qTimes.filter(t=>t>0).length):0;
   document.getElementById('exam-content').innerHTML=`
     <div class="res-card">
@@ -4816,7 +4964,8 @@ function eRenderResults(){
         <div style="font-size:52px;margin-bottom:4px;">${emoji}</div>
         <div class="res-score" style="color:${col}">${pct}%</div>
         <div class="res-label">${ES.score} / ${tot} correct</div>
-        <div class="res-msg" style="color:${col}">${msg}</div>
+          ${pending.length?`<button class="btn btn-secondary" onclick="eCheckAt(${pending[0]})">Provisional score · Self-mark ${pending.length} written answer(s)</button>`:''}
+      <div class="res-msg" style="color:${col}">${msg}</div>
         <div class="res-sub">${sub}</div>
         <div class="time-row">
           <div class="tr-item"><div class="tr-val">${efmt(eSec)}</div><div class="tr-lbl">Total Time</div></div>
@@ -5128,11 +5277,14 @@ async function exportWrongAnswers(){
   const{data:atts}=await scopeAtts(sb.from('attempts').select('*').eq('user_id',CU.id)).eq('status','done');
   if(!atts||!atts.length){toast('No completed exams found');body.innerHTML=origHTML;return;}
   // Collect wrong question IDs
-  const wrongIds=[];
+  const wrongIds=[],writtenWrong=new Map();
   atts.forEach(function(att){
     const ids=att.question_ids||[];
     const ans=att.answers||[];
-    ids.forEach(function(id,i){if(ans[i]===false)wrongIds.push(id);});
+    ids.forEach(function(id,i){if(ans[i]===false){
+      wrongIds.push(id);
+      if(att.written?.[id])writtenWrong.set(id,att.written[id]);
+    }});
   });
   const uniqueWrongIds=[...new Set(wrongIds)];
   if(!uniqueWrongIds.length){toast('No wrong answers found!');body.innerHTML=origHTML;return;}
@@ -5160,7 +5312,11 @@ async function exportWrongAnswers(){
     html+='<div class="q-block">';
     html+='<div class="q-num">Q'+(i+1)+(q.custom_id?' · '+q.custom_id:'')+(q.categories?.name?' · '+q.categories.name:'')+'</div>';
     html+='<div class="q-text">'+plainQ+'</div>';
-    html+='<div class="q-correct">✓ '+correctLetter+'. '+correctOpt+'</div>';
+    const a=writtenWrong.get(q.id);
+    if(a){
+      html+='<p>Your answer: '+mdEsc(a.text||'Unanswered')+'</p><div class="q-correct">Model answer: '+mdEsc(q.model_answer||'')+'</div>';
+      if(a.feedback)html+='<p>'+mdEsc(a.feedback)+'</p>';
+    }else html+='<div class="q-correct">✓ '+correctLetter+'. '+correctOpt+'</div>';
     if(q.take_home_message){
       var plainTH=(q.take_home_message||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
       html+='<div class="q-exp"><b>Key point:</b> '+plainTH+'</div>';
