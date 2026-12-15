@@ -3946,9 +3946,9 @@ function applyExamTheme(){
   // UWorld's sidebar starts open (toggled via the header hamburger, not the default
   // theme's collapsible-overlay "☰ List" button) — this only runs once, at page entry,
   // since mid-exam theme switching no longer exists.
-  if(examTheme==='uworld'){
-    // open by default on wide screens; on phones it starts closed (☰ opens it)
-    eSBOpen=window.innerWidth>700;
+  {
+    // Reset sidebar state when switching views between attempts, especially on mobile.
+    eSBOpen=examTheme==='uworld'&&window.innerWidth>700;
     const sb=document.getElementById('exam-sb');
     if(sb)sb.classList.toggle('hidden',!eSBOpen);
   }
