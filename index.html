@@ -2440,8 +2440,8 @@ function isPooled(sid){return (subjectCategories[sid]||[]).some(c=>{const k=pool
 const POOLS=[
   {k:'mo',kinds:['mo'],title:'🧪 Mini-OSCE',desc:'Past mini-OSCE questions: weworld, Laith Sami\'s test bank and the 022 stations. Written answers and MCQs.',col:'#6d28d9',bg:'#f5f3ff',bd:'#c4b5fd'},
   {k:'pp',kinds:['pp'],title:'📝 Final past papers',desc:'Final-exam MCQs from the past papers.',col:'#0f766e',bg:'#f0fdfa',bd:'#5eead4'},
-  {k:'moa',kinds:['add','moa'],title:'➕ Mini-OSCE additional',desc:'From the slides: material the mini-OSCE has not asked. Written answers and MCQs.',col:'#7c3aed',bg:'#faf5ff',bd:'#d8b4fe'},
-  {k:'fa',kinds:['add','fa'],title:'➕ Final additional',desc:'From the slides: material the final past papers have not asked.',col:'#1e40af',bg:'#eff6ff',bd:'#93c5fd'},
+  {k:'moa',kinds:['add','moa'],title:'➕ Mini-OSCE additional',desc:'Material the mini-OSCE has not asked: questions written from the slides plus final past-paper questions. Written answers and MCQs.',col:'#7c3aed',bg:'#faf5ff',bd:'#d8b4fe'},
+  {k:'fa',kinds:['add','fa'],title:'➕ Final additional',desc:'Material the final past papers have not asked: questions written from the slides plus mini-OSCE questions shown as MCQs.',col:'#1e40af',bg:'#eff6ff',bd:'#93c5fd'},
   {k:'ex',kinds:['ex'],title:'⚠️ Extras',desc:'Old material, not part of this year\'s lectures.',col:'#92400e',bg:'#fffbeb',bd:'#fcd34d'}];
 function poolLectures(sid,pool){
   const by={};
