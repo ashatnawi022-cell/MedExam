@@ -4156,6 +4156,7 @@ function writtenFeedback(q,a,nav){
     manual?'Check your answer':labels[a.verdict]||'Unanswered';
   const action=a.text.trim()&&a.verdict!=='correct'?
     `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+      ${manual&&a.self===undefined?`<button class="btn btn-secondary" onclick="retryWritten(this)">Retry grading</button>`:''}
       ${!ok?`<button class="btn btn-primary" onclick="writtenMark(true)">${manual?'Count as correct':'I was right — count it as correct'}</button>`:''}
       ${ok||a.self===undefined&&manual?`<button class="btn btn-secondary" onclick="writtenMark(false)">${manual?'Count as incorrect':'Undo correction'}</button>`:''}
     </div>`:'';
@@ -4184,7 +4185,31 @@ function writtenMark(ok){
   ES.score=ES.results.filter(Boolean).length;
   eSave();eRenderQ();
 }
-async function requestGrade(id,text){
+async function retryWritten(btn){
+  const session=ES,i=session.cur,a=writtenAt(i);
+  if(session.grading||a?.verdict!=='manual'||a.self!==undefined)return;
+  session.grading=true;
+  btn.disabled=true;btn.textContent='Checking…';
+  const result=await requestGrade(session.questions[i],a.text);
+  session.grading=false;
+  if(ES!==session||session.cur!==i||a.self!==undefined)return;
+  if(result.verdict==='manual'){
+    btn.disabled=false;btn.textContent='Retry grading';
+    toast('Still unavailable. You can mark your answer below.');
+    return;
+  }
+  Object.assign(a,result);
+  session.results[i]=result.verdict==='correct';
+  session.score=session.results.filter(Boolean).length;
+  eSave();eRenderQ();
+}
+async function requestGrade(q,text){
+  const id=q.id;
+  // Preserve numbers, signs and qualifiers. Only ignore spacing, case and terminal punctuation.
+  const normalize=s=>s.trim().replace(/\s+/g,' ').replace(/[.!。]+$/,'').trim().toLowerCase();
+  const expected=normalize(q.model_answer||'');
+  if(expected&&normalize(text)===expected)
+    return {verdict:'correct',feedback:'Your answer matches the model answer.'};
   if(!text.trim())return {verdict:'skipped'};
   let timer;
   try{
@@ -4207,8 +4232,9 @@ async function submitWritten(auto){
   const btn=document.getElementById('esubBtn');
   btn.disabled=true;btn.textContent='Checking…';
   document.getElementById('written-input').readOnly=true;
+  const pending=requestGrade(q,a.text);
   eSave();
-  const grade=await requestGrade(q.id,a.text);
+  const grade=await pending;
   session.grading=false;
   if(ES!==session||session.finished)return;
   Object.assign(a,grade);
@@ -4912,7 +4938,7 @@ async function eForceEnd(){
     while(drafts.length){
       const i=drafts.shift();
       const a=writtenAt(i);
-      Object.assign(a,Date.now()<deadline?await requestGrade(session.questions[i].id,a.text):{verdict:'manual'});
+      Object.assign(a,Date.now()<deadline?await requestGrade(session.questions[i],a.text):{verdict:'manual'});
       if(ES!==session)return;
       ES.results[i]=a.verdict==='correct';
     }
