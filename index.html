@@ -2739,6 +2739,7 @@ function renderJUCreateExamHTML(){
         <div style="width:40px;height:22px;background:${timedMode?'#ef4444':'var(--gray300)'};border-radius:11px;position:relative;flex-shrink:0;">
           <div style="width:18px;height:18px;background:white;border-radius:50%;position:absolute;top:2px;${timedMode?'right:2px':'left:2px'};box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div></div>
       </div>
+      ${orderToggleHtml()}
 
       <div id="filter-steps-wrap" style="display:${randomMode?'none':'block'};">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
@@ -3009,6 +3010,7 @@ function renderCreateExamHTML(){
           <div style="width:18px;height:18px;background:white;border-radius:50%;position:absolute;top:2px;${timedMode?'right:2px':'left:2px'};transition:all 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div>
         </div>
       </div>
+      ${orderToggleHtml()}
 
       <!-- Steps   hidden in random mode -->
       <div id="filter-steps-wrap" style="display:${randomMode?'none':'block'};">
@@ -3355,7 +3357,7 @@ async function generateSession(){
   const _genExtra=extraCatIds();
   // Fetch lightweight rows only (id/category_id/discipline_id), fully paginated so a subject
   // with more than 1000 questions doesn't get silently truncated by PostgREST's default page cap.
-  const POOL_COLS='id,category_id,discipline_id,case_key,case_part';
+  const POOL_COLS='id,category_id,discipline_id,case_key,case_part,slide_pos,order_index';
   const _attsGenP=qFilter!=='all'&&qFilter!=='flagged'?scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id)).order('created_at',{ascending:true}).then(r=>r):null;
   if(randomMode){
     const{data:qs}=genScopeCatIds.length
@@ -3387,13 +3389,14 @@ async function generateSession(){
   if(!pool.length){toast('No questions match your selection. Try a different filter.');return;}
   // Randomly sample from the FULL eligible pool (not just its first 1000 rows), then fetch
   // full question data only for the sampled ids.
-  const sampledIds=sampleKeepingCases(pool,qcount);
+  let sampledIds=sampleKeepingCases(pool,qcount);
+  if(orderMode){const byPid={};pool.forEach(q=>{byPid[q.id]=q;});sampledIds=orderBySlides(sampledIds.map(id=>byPid[id]).filter(Boolean),lecCatMap()).map(q=>q.id);}
   const{data:fullQs,error:eGen}=await inChunks(c=>sb.from('questions').select('*').in('id',c),sampledIds);
   if(eGen||!fullQs?.length){toast('Could not load the selected questions. Please try again.');return;}
   const byId={};fullQs.forEach(q=>byId[q.id]=q);
   const finalPool=sampledIds.map(id=>byId[id]).filter(Boolean);
-  const title=randomMode?'Random Session':
-    `${[...selSubjects].map(sid=>allSubjects.find(s=>s.id===sid)?.name||'').join(', ')} · ${qFilter==='all'?'All Qs':qFilter==='new'?'New Qs':qFilter==='flagged'?'Flagged Qs':'Wrong Qs'}`;
+  const title=(randomMode?'Random Session':
+    `${[...selSubjects].map(sid=>allSubjects.find(s=>s.id===sid)?.name||'').join(', ')} · ${qFilter==='all'?'All Qs':qFilter==='new'?'New Qs':qFilter==='flagged'?'Flagged Qs':'Wrong Qs'}`)+(orderMode?' · In order':'');
   examTimeLimit=0;
   _pendingExamLimit=examTimeRate?Math.round(finalPool.length*examTimeRate*60):0;
   const _started=await launchSession(finalPool,title);
@@ -4045,6 +4048,9 @@ async function launchSession(questions,title,existingAtt=null){
   const TIMED_RE=/\s*·\s*Timed$/;
   const isTimed=(att&&att.status!=='done')?TIMED_RE.test(att.filter_type||''):(timedMode||TIMED_RE.test(title||''));
   title=(title||'').replace(TIMED_RE,'');
+  // "In order" exams carry " · In order" in the saved title so lecture banners survive suspend/resume.
+  const isOrdered=/\s*·\s*In order$/.test(title);
+  const lecInfo=isOrdered?await eBuildLecInfo(questions):null;
   // Exam time limit (seconds) is saved on the attempt so it survives suspend/resume.
   const _examLimit=(att&&att.status!=='done')?(att.exam_limit_seconds||0):(_pendingExamLimit||0);
   _pendingExamLimit=0;
@@ -4070,7 +4076,7 @@ async function launchSession(questions,title,existingAtt=null){
     mySelections:loadSelections(att.id,questions.length)||Array(questions.length).fill(null),
     qTimes:att.question_times||Array(questions.length).fill(0),
     excluded:Array(questions.length).fill(null).map(()=>new Set()),
-    examSec:att.exam_seconds||0,title,timed:isTimed,flagged:{},examLimit:_examLimit};
+    examSec:att.exam_seconds||0,title,timed:isTimed,flagged:{},examLimit:_examLimit,lecInfo};
   eSec=ES.examSec;qSec=ES.qTimes[ES.cur]||0;
   if(existingAtt&&existingAtt.status!=='done')prefetchStats(qIds);
   document.getElementById('tb-title').textContent=title;
@@ -4603,6 +4609,7 @@ async function eRenderQ(){
         ${(!uw&&ES.timed&&!sub)?`<span class="q-timer-countdown" id="timed-countdown">\u23f1 ${timedPerQ}s</span>`:''}
       </div>
       ${(uw&&ES.timed&&!sub)?`<div class="uw-timed-countdown-wrap"><span class="q-timer-countdown" id="timed-countdown">\u23f1 ${timedPerQ}s</span></div>`:''}
+      ${eLecBanner(cur)}
       <div class="qtext hlable" id="qtext-content"></div>
       <div class="opts">${optsHtml}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
@@ -4841,6 +4848,64 @@ var timedTick=null;
 var timedSecsLeft=0;
 var timedCountdownQIdx=-1; // which question index the running countdown belongs to
 function toggleTimedMode(){timedMode=!timedMode;showCreateExam();}
+// ── "In slide order" mode ───────────────────────────────────────────────────────────
+// Questions are still picked at random from the selection, then arranged lecture by lecture
+// (in the course's lecture order, categories.lecture_order) and, inside each lecture, from the
+// first slide to the last (questions.slide_pos). Additional categories share their lecture's
+// lecture_order, so they are merged into that lecture. Questions with no known slide go last
+// in their lecture, in their original order. Multi-part cases stay together, in part order.
+let orderMode=false;
+function toggleOrderMode(){orderMode=!orderMode;showCreateExam();}
+function orderToggleHtml(){
+  return `<div class="timed-toggle${orderMode?' on':''}" onclick="toggleOrderMode()" style="${orderMode?'border-color:#7c3aed;background:#f5f3ff;':''}">
+    <div style="font-size:22px;">📑</div>
+    <div style="flex:1;"><div style="font-size:14px;font-weight:700;color:${orderMode?'#7c3aed':'var(--gray700)'};">In Order (slides)</div>
+    <div style="font-size:12px;color:var(--gray400);margin-top:2px;">Questions follow the slides, first to last. Several lectures go in course order, one lecture at a time.</div></div>
+    <div style="width:40px;height:22px;background:${orderMode?'#7c3aed':'var(--gray300)'};border-radius:11px;position:relative;flex-shrink:0;">
+      <div style="width:18px;height:18px;background:white;border-radius:50%;position:absolute;top:2px;${orderMode?'right:2px':'left:2px'};box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div></div>
+  </div>`;
+}
+function lecCatMap(){const m={};Object.values(subjectCategories||{}).forEach(a=>(a||[]).forEach(c=>{m[c.id]=c;}));return m;}
+function lecKeyOf(c,fallbackId){return c?(c.subject_id+':'+(c.lecture_order!=null?c.lecture_order:('c'+c.id))):('x'+(fallbackId||''));}
+function lecNameOf(c){return ((c&&c.name)||'this lecture').replace(/^additional\s*[:\-–]?\s*/i,'');}
+function orderBySlides(qs,catMap){
+  const subjRank={};(allSubjects||[]).forEach((s,i)=>{subjRank[s.id]=i;});
+  const units={};const list=[];
+  qs.forEach(q=>{const k=q.case_key?('case:'+q.case_key):('q:'+q.id);if(!units[k]){units[k]=[];list.push(units[k]);}units[k].push(q);});
+  const BIG=1e9;
+  const keyOf=u=>{
+    const c=catMap[u[0].category_id];
+    const sr=c&&subjRank[c.subject_id]!=null?subjRank[c.subject_id]:999;
+    const lo=c&&c.lecture_order!=null?c.lecture_order:500;
+    const ln=c&&c.lecture_order==null?lecNameOf(c):'';
+    const pos=Math.min(...u.map(q=>q.slide_pos!=null?q.slide_pos:BIG));
+    const oi=Math.min(...u.map(q=>q.order_index!=null?q.order_index:BIG));
+    return [sr,lo,ln,pos,oi];
+  };
+  const keyed=list.map(u=>{u.sort((a,b)=>(a.case_part||0)-(b.case_part||0));return{u,k:keyOf(u)};});
+  keyed.sort((a,b)=>{for(let i=0;i<a.k.length;i++){if(a.k[i]<b.k[i])return -1;if(a.k[i]>b.k[i])return 1;}return 0;});
+  return [].concat(...keyed.map(x=>x.u));
+}
+// Banner shown above the first and the last question of each lecture in an in-order exam
+// that spans more than one lecture.
+async function eBuildLecInfo(questions){
+  try{
+    const ids=[...new Set(questions.map(q=>q.category_id).filter(Boolean))];
+    const m=lecCatMap();const missing=ids.filter(id=>!m[id]);
+    if(missing.length){const{data}=await sb.from('categories').select('id,name,subject_id,lecture_order').in('id',missing);(data||[]).forEach(c=>{m[c.id]=c;});}
+    const keys=questions.map(q=>lecKeyOf(m[q.category_id],q.category_id));
+    if(new Set(keys).size<2)return null;
+    return questions.map((q,i)=>({start:i===0||keys[i]!==keys[i-1],end:i===questions.length-1||keys[i]!==keys[i+1],name:lecNameOf(m[q.category_id])}));
+  }catch(e){return null;}
+}
+function eLecBanner(i){
+  const L=ES&&ES.lecInfo&&ES.lecInfo[i];if(!L||(!L.start&&!L.end))return '';
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let h='';
+  if(L.start)h+=`<div style="background:#f5f3ff;border:1px solid #c4b5fd;color:#5b21b6;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;margin:6px 0 10px;">📖 Lecture started: ${esc(L.name)}</div>`;
+  if(L.end)h+=`<div style="background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:8px;padding:7px 12px;font-size:13px;font-weight:600;margin:6px 0 10px;">🏁 Last question of the ${esc(L.name)} lecture</div>`;
+  return h;
+}
 function setExamTimeLimit(mins){examTimeLimit=mins;showCreateExam();}
 function setExamTimeRate(r){examTimeRate=examTimeRate===r?0:r;
   document.querySelectorAll('[data-tlrate]').forEach(bt=>{const on=parseFloat(bt.dataset.tlrate)===examTimeRate;bt.classList.toggle('btn-primary',on);bt.classList.toggle('btn-secondary',!on);});
