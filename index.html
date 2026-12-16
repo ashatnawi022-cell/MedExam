@@ -2804,6 +2804,7 @@ function renderJUCreateExamHTML(){
         <div style="width:40px;height:22px;background:${timedMode?'#ef4444':'var(--gray300)'};border-radius:11px;position:relative;flex-shrink:0;">
           <div style="width:18px;height:18px;background:white;border-radius:50%;position:absolute;top:2px;${timedMode?'right:2px':'left:2px'};box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div></div>
       </div>
+      ${hyToggleHtml()}
       ${orderToggleHtml()}
 
       <div id="filter-steps-wrap" style="display:${randomMode?'none':'block'};">
@@ -3083,6 +3084,7 @@ function renderCreateExamHTML(){
           <div style="width:18px;height:18px;background:white;border-radius:50%;position:absolute;top:2px;${timedMode?'right:2px':'left:2px'};transition:all 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div>
         </div>
       </div>
+      ${hyToggleHtml()}
       ${orderToggleHtml()}
 
       <!-- Steps   hidden in random mode -->
@@ -3439,7 +3441,7 @@ async function generateSession(){
   const _genExtra=extraCatIds();
   // Fetch lightweight rows only (id/category_id/discipline_id), fully paginated so a subject
   // with more than 1000 questions doesn't get silently truncated by PostgREST's default page cap.
-  const POOL_COLS='id,category_id,discipline_id,case_key,case_part,slide_pos,order_index';
+  const POOL_COLS='id,category_id,discipline_id,case_key,case_part,slide_pos,order_index,high_yield';
   const _attsGenP=qFilter!=='all'&&qFilter!=='flagged'?scopeAtts(sb.from('attempts').select('question_ids,answers').eq('user_id',CU.id)).order('created_at',{ascending:true}).then(r=>r):null;
   if(randomMode){
     const{data:qs}=genScopeCatIds.length
@@ -3456,6 +3458,12 @@ async function generateSession(){
   }
   if(!allDiscsSelected&&selDisciplines.size>0){
     pool=pool.filter(q=>!q.discipline_id||selDisciplines.has(q.discipline_id));
+  }
+  if(hyMode){
+    // Keep only the high-yield questions in lectures that have them; lectures with no
+    // high-yield marks (other subjects, extras) stay whole.
+    const hyCats=new Set(pool.filter(q=>q.high_yield).map(q=>q.category_id));
+    pool=pool.filter(q=>q.high_yield||!hyCats.has(q.category_id));
   }
   if(qFilter!=='all'){
     const{data:atts}=_attsGenP?await _attsGenP:{data:[]};
@@ -3478,7 +3486,7 @@ async function generateSession(){
   const byId={};fullQs.forEach(q=>byId[q.id]=q);
   const finalPool=sampledIds.map(id=>byId[id]).filter(Boolean);
   const title=(randomMode?'Random Session':
-    `${[...selSubjects].map(sid=>allSubjects.find(s=>s.id===sid)?.name||'').join(', ')} · ${qFilter==='all'?'All Qs':qFilter==='new'?'New Qs':qFilter==='flagged'?'Flagged Qs':'Wrong Qs'}`)+(orderMode?' · In order':'');
+    `${[...selSubjects].map(sid=>allSubjects.find(s=>s.id===sid)?.name||'').join(', ')} · ${qFilter==='all'?'All Qs':qFilter==='new'?'New Qs':qFilter==='flagged'?'Flagged Qs':'Wrong Qs'}`)+(hyMode?' · High yield':'')+(orderMode?' · In order':'');
   examTimeLimit=0;
   _pendingExamLimit=examTimeRate?Math.round(finalPool.length*examTimeRate*60):0;
   const _started=await launchSession(finalPool,title);
@@ -5112,6 +5120,17 @@ function toggleTimedMode(){timedMode=!timedMode;showCreateExam();}
 // lecture_order, so they are merged into that lecture. Questions with no known slide go last
 // in their lecture, in their original order. Multi-part cases stay together, in part order,
 // placed at the slide of their last (diagnosis) part.
+let hyMode=false;
+function toggleHyMode(){hyMode=!hyMode;showCreateExam();}
+function hyToggleHtml(){
+  return `<div class="timed-toggle${hyMode?' on':''}" onclick="toggleHyMode()" style="${hyMode?'border-color:#d97706;background:#fffbeb;':''}">
+    <div style="font-size:22px;">⭐</div>
+    <div style="flex:1;"><div style="font-size:14px;font-weight:700;color:${hyMode?'#d97706':'var(--gray700)'};">High Yield only</div>
+    <div style="font-size:12px;color:var(--gray400);margin-top:2px;">Only the most repeated past-paper questions, one per topic or sign (about a third of each lecture)</div></div>
+    <div style="width:40px;height:22px;background:${hyMode?'#d97706':'var(--gray300)'};border-radius:11px;position:relative;flex-shrink:0;">
+      <div style="width:18px;height:18px;background:white;border-radius:50%;position:absolute;top:2px;${hyMode?'right:2px':'left:2px'};box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div></div>
+  </div>`;
+}
 let orderMode=false;
 function toggleOrderMode(){orderMode=!orderMode;showCreateExam();}
 function orderToggleHtml(){
