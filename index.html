@@ -5110,7 +5110,8 @@ function toggleTimedMode(){timedMode=!timedMode;showCreateExam();}
 // (in the course's lecture order, categories.lecture_order) and, inside each lecture, from the
 // first slide to the last (questions.slide_pos). Additional categories share their lecture's
 // lecture_order, so they are merged into that lecture. Questions with no known slide go last
-// in their lecture, in their original order. Multi-part cases stay together, in part order.
+// in their lecture, in their original order. Multi-part cases stay together, in part order,
+// placed at the slide of their last (diagnosis) part.
 let orderMode=false;
 function toggleOrderMode(){orderMode=!orderMode;showCreateExam();}
 function orderToggleHtml(){
@@ -5135,7 +5136,11 @@ function orderBySlides(qs,catMap){
     const sr=c&&subjRank[c.subject_id]!=null?subjRank[c.subject_id]:999;
     const lo=c&&c.lecture_order!=null?c.lecture_order:500;
     const ln=c&&c.lecture_order==null?lecNameOf(c):'';
-    const pos=Math.min(...u.map(q=>q.slide_pos!=null?q.slide_pos:BIG));
+    // A multi-part case is placed where its LAST part (usually the diagnosis) is taught. Its
+    // early parts ("name the study", "what structure is labelled A") point at generic anatomy
+    // slides and used to pull whole cases to the start of the lecture.
+    const wp=u.filter(q=>q.slide_pos!=null);
+    const pos=wp.length?wp[wp.length-1].slide_pos:BIG;
     const oi=Math.min(...u.map(q=>q.order_index!=null?q.order_index:BIG));
     return [sr,lo,ln,pos,oi];
   };
