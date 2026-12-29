@@ -4246,6 +4246,39 @@ function expWithRef(q){
   const pg=[...new Set(r.split(',').map(i=>i.slice(1).split('-')[0]))];
   return x.replace(/<\/div>\s*$/,`<p>📘 <strong>Summary:</strong> <a href="assets/derma/summary/index.html#ref=${r}" target="_blank" rel="noopener">page${pg.length>1?'s':''} ${pg.join(', ')}, answer highlighted</a></p></div>`);
 }
+// The angry teacher: writes a fresh reply to the student's own words after the mark is shown.
+// Only for accounts the server allows (it answers grading with chat:true).
+const teacherRecent=[];let teacherTyping=null;
+function teacherOn(){try{return localStorage.getItem('mx_teacher')===CU?.id;}catch(e){return false;}}
+function teacherBubble(a){
+  const typing=teacherTyping===a;
+  if(!a.teacher&&!typing)return '';
+  return `<div class="teacher-say" aria-live="polite" dir="auto" style="margin:12px 0;padding:12px 14px;background:#fff1f2;color:#4c0519;border:1px solid #fecdd3;border-radius:4px 16px 16px 16px;line-height:1.6;font-size:15px">👩‍🏫 ${typing?'<em>is typing…</em>':mdEsc(a.teacher)}</div>`;
+}
+async function teacherSay(session,q,a){
+  const chat=a.chat;delete a.chat;
+  if(!chat||!['correct','partial','wrong'].includes(a.verdict)||!a.text.trim())return;
+  try{localStorage.setItem('mx_teacher',CU.id);}catch(e){}
+  teacherTyping=a;
+  let timer,say='';
+  try{
+    const res=await Promise.race([
+      sb.functions.invoke('grade-written',{body:{question_id:q.id,answer:a.text.trim(),talk:{verdict:a.verdict,note:a.feedback,recent:teacherRecent}}}),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),13000);})
+    ]);
+    if(typeof res?.data?.say==='string')say=res.data.say.slice(0,500);
+  }catch(e){ /* No reply is fine: the mark and note are already there. */ }
+  finally{clearTimeout(timer);}
+  if(teacherTyping===a)teacherTyping=null;
+  if(say){a.teacher=say;teacherRecent.push(say);if(teacherRecent.length>6)teacherRecent.shift();}
+  if(ES!==session)return;
+  // Update only the bubble, so scrolling and highlights stay as they are.
+  if(writtenAt(session.cur)===a){
+    const box=document.querySelector('.teacher-say');
+    if(box)box.outerHTML=teacherBubble(a);
+  }
+  if(say&&!session.finished)eSave();
+}
 function writtenFeedback(q,a,nav){
   const labels={correct:'Correct',partial:'Partly correct',wrong:'Incorrect',skipped:'Unanswered'};
   const ok=ES.results[ES.cur];
@@ -4263,6 +4296,7 @@ function writtenFeedback(q,a,nav){
       ${!ok&&(manual||a.verdict==='partial')?'style="background:#fff7db;color:#854d0e"':''}>${label}</div>
     <div class="exp-sec">
       ${manual&&a.self===undefined?'Automatic grading unavailable. Compare your answer below and mark it yourself.':mdEsc(a.feedback||'')}
+      ${teacherBubble(a)}
       ${a.verdict==='partial'&&!ok?'<p>Partial answers count as incorrect.</p>':''}
       <div class="exp-sec-title" style="margin-top:14px">Model answer</div>
       <div style="white-space:pre-wrap;font-weight:600">${mdEsc(q.model_answer)}</div>${action}
@@ -4296,7 +4330,8 @@ async function retryWritten(btn){
     toast('Still unavailable. You can mark your answer below.');
     return;
   }
-  Object.assign(a,result);
+  delete a.teacher;Object.assign(a,result);
+  teacherSay(session,session.questions[i],a);
   session.results[i]=result.verdict==='correct';
   session.score=session.results.filter(Boolean).length;
   eSave();eRenderQ();
@@ -4307,7 +4342,7 @@ async function requestGrade(q,text){
   const normalize=s=>s.trim().replace(/\s+/g,' ').replace(/[.!。]+$/,'').trim().toLowerCase();
   const expected=normalize(q.model_answer||'');
   if(expected&&normalize(text)===expected)
-    return {verdict:'correct',feedback:'Your answer matches the model answer.'};
+    return {verdict:'correct',feedback:'Your answer matches the model answer.',chat:teacherOn()};
   if(!text.trim())return {verdict:'skipped'};
   let timer;
   try{
@@ -4317,7 +4352,7 @@ async function requestGrade(q,text){
     ]);
     const data=response?.data;
     if(!response?.error&&['correct','partial','wrong'].includes(data?.verdict))
-      return {verdict:data.verdict,feedback:String(data.feedback||'').slice(0,300)};
+      return {verdict:data.verdict,feedback:String(data.feedback||'').slice(0,300),chat:data.chat===true};
   }catch(error){ /* Self-marking also works offline. */ }
   finally{clearTimeout(timer);}
   return {verdict:'manual'};
@@ -4335,7 +4370,8 @@ async function submitWritten(auto){
   const grade=await pending;
   session.grading=false;
   if(ES!==session||session.finished)return;
-  Object.assign(a,grade);
+  delete a.teacher;Object.assign(a,grade);
+  teacherSay(session,q,a);
   session.results[i]=grade.verdict==='correct';
   session.score=session.results.filter(Boolean).length;
   eSave();eRenderQ();
@@ -5456,6 +5492,7 @@ async function exportWrongAnswers(){
     if(a){
       html+='<p>Your answer: '+mdEsc(a.text||'Unanswered')+'</p><div class="q-correct">Model answer: '+mdEsc(q.model_answer||'')+'</div>';
       if(a.feedback)html+='<p>'+mdEsc(a.feedback)+'</p>';
+      if(a.teacher)html+=teacherBubble(a);
     }else html+='<div class="q-correct">✓ '+correctLetter+'. '+correctOpt+'</div>';
     if(q.take_home_message){
       var plainTH=(q.take_home_message||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
