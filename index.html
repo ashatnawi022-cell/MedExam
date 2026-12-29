@@ -4253,16 +4253,29 @@ function teacherOn(){try{return localStorage.getItem('mx_teacher')===CU?.id;}cat
 function teacherBubble(a,print){
   const typing=teacherTyping===a;
   if(!a.teacher&&!typing)return '';
-  return `<div class="teacher-say" aria-live="polite" dir="auto" style="margin:12px 0;padding:12px 14px;background:#fff1f2;color:#4c0519;border:1px solid #fecdd3;border-radius:4px 16px 16px 16px;line-height:1.6;font-size:15px">👩‍🏫 ${typing?'<em>is typing…</em>':mdEsc(a.teacher)}${!typing&&!print&&teacherCanRead(a.teacher)?' <button type="button" class="teacher-voice" aria-label="Hear her say it" title="Hear her say it" onclick="teacherVoice(this)" style="border:0;border-radius:99px;background:#be123c;color:#fff;padding:5px 12px;margin-inline-start:6px;font-size:14px;cursor:pointer">🔊</button>':''}</div>`;
+  return `<div class="teacher-say" aria-live="polite" dir="auto" style="margin:12px 0;padding:12px 14px;background:#fff1f2;color:#4c0519;border:1px solid #fecdd3;border-radius:4px 16px 16px 16px;line-height:1.6;font-size:15px">${TEACHER_VOICES[teacherVoiceName()][2]?'👨‍🏫':'👩‍🏫'} ${typing?'<em>is typing…</em>':mdEsc(a.teacher)}${!typing&&!print&&teacherCanRead(a.teacher)?' <button type="button" class="teacher-voice" aria-label="Hear her say it" title="Hear her say it" onclick="teacherVoice(this)" style="border:0;border-radius:99px;background:#be123c;color:#fff;padding:5px 12px;margin-inline-start:6px;font-size:14px;cursor:pointer">🔊</button> <select aria-label="Voice" title="Choose the voice" onchange="teacherPick(this)" style="border:1px solid #fecdd3;border-radius:99px;background:#fff;color:#4c0519;padding:4px 8px;font-size:13px">'+Object.entries(TEACHER_VOICES).map(([k,v])=>`<option value="${k}"${k===teacherVoiceName()?' selected':''}>${v[0]}</option>`).join('')+'</select>':''}</div>`;
 }
-// Her voice: a natural cloud voice, played slightly fast and high for attitude. It shares the daily
+// Her voice: a natural cloud voice, played slightly slow and deep for attitude. It shares the daily
 // AI allowance with grading, so after 15 new clips a day the device's own voice takes over.
+const TEACHER_VOICES={zeus:['Deep man',.95,1],draco:['British man',.95,1],saturn:['Confident man',.95,1],atlas:['Loud man',.95,1],thalia:['Confident woman',.93],vesta:['Low woman',.95],aurora:['Sweet woman',1.07]};
+function teacherVoiceName(){try{const v=localStorage.getItem('mx_voice');if(TEACHER_VOICES[v])return v;}catch(e){}return 'zeus';}
+function teacherPick(sel){
+  try{localStorage.setItem('mx_voice',sel.value);}catch(e){}
+  teacherHush();
+  // Ready-made samples, so trying voices never uses the AI allowance.
+  teacherAudio=teacherAudio||new Audio();
+  teacherAudio.onended=teacherAudio.onerror=null;
+  teacherAudio.src='assets/voice/'+sel.value+'.wav';
+  teacherAudio.preservesPitch=false;teacherAudio.playbackRate=TEACHER_VOICES[sel.value][1];
+  teacherAudio.play().catch(()=>{});
+}
 const teacherClips=new Map();let teacherAudio=null,teacherBtn=null,teacherPlay=0;
 const teacherArabic=t=>/[\u0600-\u06FF]/.test(t);
-function deviceVoice(ar){
+function deviceVoice(ar,man){
   const all=window.speechSynthesis?speechSynthesis.getVoices():[];
   if(ar)return all.find(v=>/^ar/i.test(v.lang));
   const en=all.filter(v=>/^en/i.test(v.lang));
+  if(man){const m=en.find(v=>/natural/i.test(v.name)&&/guy|ryan|andrew|brian|christopher/i.test(v.name))||en.find(v=>/\bmale|david|mark|daniel|alex/i.test(v.name));if(m)return m;}
   return en.find(v=>/natural/i.test(v.name)&&/aria|jenny|sonia|ava|emma|michelle/i.test(v.name))||en.find(v=>/female|zira|samantha|karen|moira|tessa/i.test(v.name))||en[0];
 }
 function teacherCanRead(t){return !teacherArabic(t)||!!deviceVoice(true);}
@@ -4277,14 +4290,15 @@ async function teacherVoice(btn){
   teacherHush();
   const text=writtenAt(ES?.cur)?.teacher;
   if(again||!text)return;
+  const speaker=teacherVoiceName(),key=speaker+'|'+text;
   const turn=teacherPlay,done=()=>{if(turn===teacherPlay)teacherHush();};
   teacherBtn=btn;btn.textContent='⏳';
   const byDevice=()=>{
     if(turn!==teacherPlay)return;
-    const voice=deviceVoice(teacherArabic(text));
-    if(!voice){done();toast('Her voice is not available right now.');return;}
+    const voice=deviceVoice(teacherArabic(text),TEACHER_VOICES[speaker][2]);
+    if(!voice){done();toast('That voice is not available right now.');return;}
     const u=new SpeechSynthesisUtterance(text.replace(/[\p{Extended_Pictographic}\u200D\uFE0F]/gu,''));
-    u.voice=voice;u.lang=voice.lang;u.pitch=1.25;u.rate=1.1;u.onend=u.onerror=done;
+    u.voice=voice;u.lang=voice.lang;u.pitch=0.85;u.rate=0.95;u.onend=u.onerror=done;
     btn.textContent='⏹';speechSynthesis.speak(u);
   };
   if(teacherArabic(text))return byDevice();
@@ -4293,19 +4307,19 @@ async function teacherVoice(btn){
   teacherAudio.onended=teacherAudio.onerror=null;
   teacherAudio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   teacherAudio.play().catch(()=>{});
-  let clip=teacherClips.get(text);
+  let clip=teacherClips.get(key);
   if(!clip){
     const day=new Date().toISOString().slice(0,10);let used=0;
     try{const [d,n]=(localStorage.getItem('mx_teacher_clips')||'').split('|');if(d===day)used=+n||0;}catch(e){}
-    if(used>=15)return byDevice();
+    if(used>=15){toast('Good voice used up for today (15 clips). Using the device voice.');return byDevice();}
     let timer;
     try{
       const res=await Promise.race([
-        sb.functions.invoke('grade-written',{body:{question_id:ES.questions[ES.cur].id,answer:'-',voice:text}}),
+        sb.functions.invoke('grade-written',{body:{question_id:ES.questions[ES.cur].id,answer:'-',voice:text,speaker}}),
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),19000);})
       ]);
       if(res?.data instanceof Blob&&res.data.size>500){
-        clip=URL.createObjectURL(new Blob([res.data],{type:'audio/mpeg'}));teacherClips.set(text,clip);
+        clip=URL.createObjectURL(new Blob([res.data],{type:'audio/mpeg'}));teacherClips.set(key,clip);
         try{localStorage.setItem('mx_teacher_clips',day+'|'+(used+1));}catch(e){}
       }
     }catch(e){ /* The device voice below is the backup. */ }
@@ -4313,7 +4327,7 @@ async function teacherVoice(btn){
   }
   if(turn!==teacherPlay)return;
   if(!clip)return byDevice();
-  teacherAudio.src=clip;teacherAudio.preservesPitch=false;teacherAudio.playbackRate=1.07;
+  teacherAudio.src=clip;teacherAudio.preservesPitch=false;teacherAudio.playbackRate=TEACHER_VOICES[speaker][1];
   teacherAudio.onended=done;
   try{await teacherAudio.play();if(turn===teacherPlay)btn.textContent='⏹';}catch(e){done();}
 }
