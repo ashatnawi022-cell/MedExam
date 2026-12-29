@@ -4250,16 +4250,78 @@ function expWithRef(q){
 // Only for accounts the server allows (it answers grading with chat:true).
 const teacherRecent=[];let teacherTyping=null;
 function teacherOn(){try{return localStorage.getItem('mx_teacher')===CU?.id;}catch(e){return false;}}
-function teacherBubble(a){
+function teacherBubble(a,print){
   const typing=teacherTyping===a;
   if(!a.teacher&&!typing)return '';
-  return `<div class="teacher-say" aria-live="polite" dir="auto" style="margin:12px 0;padding:12px 14px;background:#fff1f2;color:#4c0519;border:1px solid #fecdd3;border-radius:4px 16px 16px 16px;line-height:1.6;font-size:15px">👩‍🏫 ${typing?'<em>is typing…</em>':mdEsc(a.teacher)}</div>`;
+  return `<div class="teacher-say" aria-live="polite" dir="auto" style="margin:12px 0;padding:12px 14px;background:#fff1f2;color:#4c0519;border:1px solid #fecdd3;border-radius:4px 16px 16px 16px;line-height:1.6;font-size:15px">👩‍🏫 ${typing?'<em>is typing…</em>':mdEsc(a.teacher)}${!typing&&!print&&teacherCanRead(a.teacher)?' <button type="button" class="teacher-voice" aria-label="Hear her say it" title="Hear her say it" onclick="teacherVoice(this)" style="border:0;border-radius:99px;background:#be123c;color:#fff;padding:5px 12px;margin-inline-start:6px;font-size:14px;cursor:pointer">🔊</button>':''}</div>`;
+}
+// Her voice: a natural cloud voice, played slightly fast and high for attitude. It shares the daily
+// AI allowance with grading, so after 15 new clips a day the device's own voice takes over.
+const teacherClips=new Map();let teacherAudio=null,teacherBtn=null,teacherPlay=0;
+const teacherArabic=t=>/[\u0600-\u06FF]/.test(t);
+function deviceVoice(ar){
+  const all=window.speechSynthesis?speechSynthesis.getVoices():[];
+  if(ar)return all.find(v=>/^ar/i.test(v.lang));
+  const en=all.filter(v=>/^en/i.test(v.lang));
+  return en.find(v=>/natural/i.test(v.name)&&/aria|jenny|sonia|ava|emma|michelle/i.test(v.name))||en.find(v=>/female|zira|samantha|karen|moira|tessa/i.test(v.name))||en[0];
+}
+function teacherCanRead(t){return !teacherArabic(t)||!!deviceVoice(true);}
+function teacherHush(){
+  teacherPlay++;
+  if(teacherAudio)teacherAudio.pause();
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  if(teacherBtn){teacherBtn.textContent='🔊';teacherBtn=null;}
+}
+async function teacherVoice(btn){
+  const again=teacherBtn===btn;
+  teacherHush();
+  const text=writtenAt(ES?.cur)?.teacher;
+  if(again||!text)return;
+  const turn=teacherPlay,done=()=>{if(turn===teacherPlay)teacherHush();};
+  teacherBtn=btn;btn.textContent='⏳';
+  const byDevice=()=>{
+    if(turn!==teacherPlay)return;
+    const voice=deviceVoice(teacherArabic(text));
+    if(!voice){done();toast('Her voice is not available right now.');return;}
+    const u=new SpeechSynthesisUtterance(text.replace(/[\p{Extended_Pictographic}\u200D\uFE0F]/gu,''));
+    u.voice=voice;u.lang=voice.lang;u.pitch=1.25;u.rate=1.1;u.onend=u.onerror=done;
+    btn.textContent='⏹';speechSynthesis.speak(u);
+  };
+  if(teacherArabic(text))return byDevice();
+  teacherAudio=teacherAudio||new Audio();
+  // Starting a silent clip inside the tap lets phones play the real one once it arrives.
+  teacherAudio.onended=teacherAudio.onerror=null;
+  teacherAudio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  teacherAudio.play().catch(()=>{});
+  let clip=teacherClips.get(text);
+  if(!clip){
+    const day=new Date().toISOString().slice(0,10);let used=0;
+    try{const [d,n]=(localStorage.getItem('mx_teacher_clips')||'').split('|');if(d===day)used=+n||0;}catch(e){}
+    if(used>=15)return byDevice();
+    let timer;
+    try{
+      const res=await Promise.race([
+        sb.functions.invoke('grade-written',{body:{question_id:ES.questions[ES.cur].id,answer:'-',voice:text}}),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),19000);})
+      ]);
+      if(res?.data instanceof Blob&&res.data.size>500){
+        clip=URL.createObjectURL(new Blob([res.data],{type:'audio/mpeg'}));teacherClips.set(text,clip);
+        try{localStorage.setItem('mx_teacher_clips',day+'|'+(used+1));}catch(e){}
+      }
+    }catch(e){ /* The device voice below is the backup. */ }
+    finally{clearTimeout(timer);}
+  }
+  if(turn!==teacherPlay)return;
+  if(!clip)return byDevice();
+  teacherAudio.src=clip;teacherAudio.preservesPitch=false;teacherAudio.playbackRate=1.07;
+  teacherAudio.onended=done;
+  try{await teacherAudio.play();if(turn===teacherPlay)btn.textContent='⏹';}catch(e){done();}
 }
 async function teacherSay(session,q,a){
   const chat=a.chat;delete a.chat;
   if(!chat||!['correct','partial','wrong'].includes(a.verdict)||!a.text.trim())return;
   try{localStorage.setItem('mx_teacher',CU.id);}catch(e){}
-  teacherTyping=a;
+  teacherHush();teacherTyping=a;
   let timer,say='';
   try{
     const res=await Promise.race([
@@ -5492,7 +5554,7 @@ async function exportWrongAnswers(){
     if(a){
       html+='<p>Your answer: '+mdEsc(a.text||'Unanswered')+'</p><div class="q-correct">Model answer: '+mdEsc(q.model_answer||'')+'</div>';
       if(a.feedback)html+='<p>'+mdEsc(a.feedback)+'</p>';
-      if(a.teacher)html+=teacherBubble(a);
+      if(a.teacher)html+=teacherBubble(a,true);
     }else html+='<div class="q-correct">✓ '+correctLetter+'. '+correctOpt+'</div>';
     if(q.take_home_message){
       var plainTH=(q.take_home_message||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
