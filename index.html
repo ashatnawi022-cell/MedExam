@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/derma/summary/refs.js" defer></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -3749,7 +3750,7 @@ function ppRender(){
           <button class="pp-link" onclick="ppRetry()">Try again</button>
         </div></div>`:''}
       ${it.note_html?`<div class="exp-sec"><div class="exp-sec-title">Note on this question</div><div class="pp-note" style="margin-top:0;">${it.note_html}</div></div>`:''}
-      ${x&&x.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body">${mdFmt(x.explanation)}</div></div>`:''}
+      ${x&&x.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body">${mdFmt(expWithRef(x))}</div></div>`:''}
       ${x&&x.take_home_message?`<div class="exp-sec"><div class="exp-sec-title">Take-Home Message</div><div class="takehome">${mdFmt(x.take_home_message)}</div></div>`:''}
     </div>`;
   }
@@ -4238,6 +4239,13 @@ function writtenField(a,sub){
       placeholder="Type a short answer…" ${sub?'readonly':''} oninput="writtenDraft(this)">${mdEsc(a.text)}</textarea>
     ${sub?'':`<small id="written-count" style="align-self:flex-end">${a.text.length} / 1000</small>`}`;
 }
+// Dermatology: add the summary line(s) that answer this question to its references.
+function expWithRef(q){
+  const x=q.explanation||'',r=(window.DERMA_REFS||{})[String(q.custom_id||'').trim()];
+  if(!r||!/<\/div>\s*$/.test(x)||!x.includes('<div class="q-source">'))return x;
+  const pg=[...new Set(r.split(',').map(i=>i.slice(1).split('-')[0]))];
+  return x.replace(/<\/div>\s*$/,`<p>📘 <strong>Summary:</strong> <a href="assets/derma/summary/index.html#ref=${r}" target="_blank" rel="noopener">page${pg.length>1?'s':''} ${pg.join(', ')}, answer highlighted</a></p></div>`);
+}
 function writtenFeedback(q,a,nav){
   const labels={correct:'Correct',partial:'Partly correct',wrong:'Incorrect',skipped:'Unanswered'};
   const ok=ES.results[ES.cur];
@@ -4259,7 +4267,7 @@ function writtenFeedback(q,a,nav){
       <div class="exp-sec-title" style="margin-top:14px">Model answer</div>
       <div style="white-space:pre-wrap;font-weight:600">${mdEsc(q.model_answer)}</div>${action}
     </div>
-    ${q.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body hlable">${mdFmt(q.explanation)}</div></div>`:''}
+    ${q.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body hlable">${mdFmt(expWithRef(q))}</div></div>`:''}
     ${q.take_home_message?`<div class="exp-sec"><div class="exp-sec-title">Take-home message</div><div class="takehome hlable">${mdFmt(q.take_home_message)}</div></div>`:''}
   </div>${eCheckMode?'<button class="btn btn-secondary" onclick="writtenResults()">View updated results</button>':''}${nav}`;
 }
@@ -4757,7 +4765,7 @@ async function eRenderQ(){
       const catLabelU=q.category||'General';
       // UWorld-style explanation: plain flowing text at the stem's size, choice-by-choice
       // paragraphs, "Educational objective" after a rule, references + topic footer last.
-      let uwExp=q.explanation||'',uwRefs='';
+      let uwExp=expWithRef(q),uwRefs='';
       const srcAt=uwExp.indexOf('<div class="q-source">');
       if(srcAt>=0){uwRefs=uwExp.slice(srcAt);uwExp=uwExp.slice(0,srcAt);}
       const uwChoices=analysis.map((txt,i)=>txt?`<p class="uw-ch-p"><b class="${i===q.correct_answer?'uw-ch-ok':''}">(Choice ${LTRS[i]})</b> ${mdFmtInline(txt)}</p>`:'').join('');
@@ -4780,7 +4788,7 @@ async function eRenderQ(){
       expHtml=`<div class="exp-box">
       <div class="exp-verdict ${ok?'verdict-ok':'verdict-bad'}">${ok?'✓ Correct!':'✗ Incorrect — Correct answer: '+LTRS[q.correct_answer]}</div>
       ${statsHtml}
-      ${q.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body hlable">${mdFmt(q.explanation)}</div></div>`:''}
+      ${q.explanation?`<div class="exp-sec"><div class="exp-sec-title">Explanation</div><div class="exp-body hlable">${mdFmt(expWithRef(q))}</div></div>`:''}
       ${oaHtml?`<div class="exp-sec"><div class="exp-sec-title">Option Analysis</div><div class="oa-list">${oaHtml}</div></div>`:''}
       ${q.take_home_message?`<div class="exp-sec"><div class="exp-sec-title">Take-Home Message</div><div class="takehome hlable">${mdFmt(q.take_home_message)}</div></div>`:''}
     </div>
@@ -7854,6 +7862,18 @@ document.addEventListener('click',function(ev){
   ev.preventDefault();ev.stopPropagation();
   openLightbox(t.currentSrc||t.src,t.alt);
 });
+
+// Dermatology summary links: one reused tab, scrolled to and highlighting the line(s) named in the hash.
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a[href*="assets/derma/summary/index.html#"]');if(!a)return;
+  if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
+  var w=window.open('','derma_summary');
+  if(!w){location.href=a.href;return;}
+  try{if(w.showRef){w.history.replaceState(null,'',a.href);w.showRef(a.hash);w.focus();return;}}catch(_){}
+  w.location.href=a.href;
+  try{w.focus();}catch(_){}
+},true);
 
 // Slide links: reuse one tab per lecture PDF and jump to the page, instead of opening a new tab each time.
 document.addEventListener('click',function(e){
